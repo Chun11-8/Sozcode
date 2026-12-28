@@ -58,6 +58,16 @@ async function withUser(client, userId, fn) {
   }
 }
 
+async function expectReject(client, fn, pattern) {
+  await client.query('SAVEPOINT expect_reject');
+  try {
+    await assert.rejects(fn, pattern);
+  } finally {
+    await client.query('ROLLBACK TO SAVEPOINT expect_reject');
+    await client.query('RELEASE SAVEPOINT expect_reject');
+  }
+}
+
 async function setDemoNow(admin, iso) {
   await admin.query("UPDATE public.school_settings SET value = $1 WHERE key = 'demo_now'", [iso]);
 }
@@ -111,8 +121,8 @@ describe('PostgreSQL RLS & business rule tests (as n2hub_api)', () => {
 
   it('SEC3: app_accounts, refresh_tokens, and demo_now are blocked for n2hub_api', async () => {
     await withUser(api, AUNG, async (c) => {
-      await assert.rejects(() => c.query('SELECT * FROM public.app_accounts'), /permission denied/);
-      await assert.rejects(() => c.query('SELECT * FROM public.refresh_tokens'), /permission denied/);
+      await expectReject(c, () => c.query('SELECT * FROM public.app_accounts'), /permission denied/);
+      await expectReject(c, () => c.query('SELECT * FROM public.refresh_tokens'), /permission denied/);
       const { rows } = await c.query("SELECT key FROM public.school_settings WHERE key = 'demo_now'");
       assert.equal(rows.length, 0, 'demo_now must not be readable directly');
     });
@@ -230,11 +240,13 @@ describe('PostgreSQL RLS & business rule tests (as n2hub_api)', () => {
       assert.equal(r2.rows[0].percent_watched, 58);
 
       // Reject negative / past-duration ranges
-      await assert.rejects(
+      await expectReject(
+        c,
         () => c.query('SELECT * FROM public.record_watch($1, $2, $3::jsonb)', [RUN, R5_VIDEO, JSON.stringify([{ start_sec: -5, end_sec: 10 }])]),
         /out of bounds/
       );
-      await assert.rejects(
+      await expectReject(
+        c,
         () => c.query('SELECT * FROM public.record_watch($1, $2, $3::jsonb)', [RUN, R5_VIDEO, JSON.stringify([{ start_sec: 100, end_sec: 121 }])]),
         /out of bounds/
       );
@@ -249,8 +261,8 @@ describe('PostgreSQL RLS & business rule tests (as n2hub_api)', () => {
       const second = await c.query('SELECT * FROM public.complete_material($1, $2)', [RUN, R2_PDF]);
       assert.equal(second.rows[0].already_completed, true);
 
-      await assert.rejects(() => c.query('SELECT * FROM public.complete_material($1, $2)', [RUN, R4_HIDDEN]), /not accessible/);
-      await assert.rejects(() => c.query('SELECT * FROM public.complete_material($1, $2)', [RUN, R1_TEXT]), /Only file and link/);
+     await expectReject(c, () => c.query('SELECT * FROM public.complete_material($1, $2)', [RUN, R4_HIDDEN]), /not accessible/);  
+  await expectReject(c, () => c.query('SELECT * FROM public.complete_material($1, $2)', [RUN, R1_TEXT]), /Only file and link/);
     });
   });
 

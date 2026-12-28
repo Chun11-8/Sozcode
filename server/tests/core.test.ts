@@ -104,7 +104,7 @@ describe('Auth tokens & file security (L3, SEC5, T19)', () => {
 
   it('SEC5: allows valid files under storageRoot and blocks path traversal', () => {
     const valid = resolveSafeStoragePath(storageDir, 'files/WSE101/handbook.pdf');
-    assert.ok(valid?.endsWith('/WSE101/handbook.pdf'));
+    assert.ok(valid?.replace(/\\/g, '/').endsWith('/WSE101/handbook.pdf'));
 
     assert.equal(resolveSafeStoragePath(storageDir, 'files/../../etc/passwd'), null);
     assert.equal(resolveSafeStoragePath(storageDir, '../package.json'), null);
