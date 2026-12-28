@@ -32,7 +32,8 @@
       "expo-sqlite",
       "expo-video",
       "@config-plugins/react-native-blob-util",
-      "@config-plugins/react-native-pdf"
+      "@config-plugins/react-native-pdf",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": false

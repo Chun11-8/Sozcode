@@ -1,6 +1,7 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, Pressable } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../src/context/AppContext';
 import { Card } from '../src/components/ui';
 import { spacing, type } from '../src/theme/tokens';
@@ -30,8 +31,16 @@ export default function CoursesScreen() {
           accessibilityLabel={strings.common.openCourseLabel(run.course_name)}
         >
           <Card colors={colors}>
-            <Text style={[styles.title, { color: colors.text }]}>{run.course_name}</Text>
-            <Text style={[styles.meta, { color: colors.textMuted }]}>{run.venue}</Text>
+            <View style={styles.row}>
+              <View style={[styles.iconBox, { backgroundColor: colors.primarySoft }]}>
+                <Ionicons name="school" size={24} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[styles.title, { color: colors.text }]}>{run.course_name}</Text>
+                <Text style={[styles.meta, { color: colors.textMuted }]}>{run.venue}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+            </View>
           </Card>
         </Pressable>
       ))}
@@ -41,6 +50,14 @@ export default function CoursesScreen() {
 
 const styles = StyleSheet.create({
   container: { flexGrow: 1, padding: spacing.md, gap: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  iconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   subtitle: { fontSize: type.body },
   title: { fontSize: type.title, fontWeight: '700' },
   meta: { fontSize: type.body },

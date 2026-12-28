@@ -57,7 +57,9 @@ export default function MeScreen() {
       {/* Profile */}
       <Card colors={colors}>
         <View style={styles.row}>
-          <Ionicons name="person-circle" size={40} color={colors.primary} />
+          <View style={[styles.avatarCircle, { backgroundColor: colors.primarySoft }]}>
+            <Ionicons name="person" size={26} color={colors.primary} />
+          </View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.title, { color: colors.text }]}>{user?.full_name ?? ''}</Text>
             <Text style={[styles.meta, { color: colors.textMuted }]}>{user?.email ?? ''}</Text>
@@ -149,7 +151,14 @@ function MeterRow({
 }
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, padding: spacing.md, gap: spacing.sm },
+  container: { flexGrow: 1, padding: spacing.md, paddingBottom: 108, gap: spacing.sm },
+  avatarCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   title: { fontSize: type.title, fontWeight: '700' },

@@ -17,6 +17,12 @@ export interface ThemeColors {
   success: string;
   successBg: string;
   videoBackdrop: string;
+  heroBg: string;
+  heroAccent: string;
+  heroText: string;
+  heroSubtext: string;
+  heroOverlay: string;
+  shadow: string;
 }
 
 // Section 8 palette with WCAG AA contrast (>= 4.5:1 for body text).
@@ -39,6 +45,12 @@ export const lightColors: ThemeColors = {
   success: '#146C43',
   successBg: '#E6F4EC',
   videoBackdrop: '#000000',
+  heroBg: '#0F6E6E',
+  heroAccent: '#168787',
+  heroText: '#FFFFFF',
+  heroSubtext: '#D6EFEF',
+  heroOverlay: 'rgba(255, 255, 255, 0.18)',
+  shadow: '#0B2E2E',
 };
 
 // Tested dark-mode equivalents keeping WCAG AA contrast.
@@ -61,6 +73,12 @@ export const darkColors: ThemeColors = {
   success: '#7AD1A1',
   successBg: '#123322',
   videoBackdrop: '#000000',
+  heroBg: '#123838',
+  heroAccent: '#1A4D4D',
+  heroText: '#F1F5F5',
+  heroSubtext: '#B6D4D4',
+  heroOverlay: 'rgba(255, 255, 255, 0.12)',
+  shadow: '#000000',
 };
 
 // 8 dp spacing grid & 48 dp minimum touch targets.
@@ -75,9 +93,20 @@ export const spacing = {
 export const radius = {
   sm: 8,
   md: 12,
-  lg: 16,
+  lg: 18,
+  xl: 26,
   pill: 999,
 } as const;
+
+export function cardShadow(colors: ThemeColors) {
+  return {
+    shadowColor: colors.shadow,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
+  } as const;
+}
 
 export const type = {
   body: 16,

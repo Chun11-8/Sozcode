@@ -5,12 +5,13 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   ActivityIndicator,
   type ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { radius, spacing, type, type ThemeColors } from '../theme/tokens';
+import { cardShadow, radius, spacing, type, type ThemeColors } from '../theme/tokens';
 import type { ItemType, MaterialItem, Notice } from '../types/api';
 import type { SavedFileRecord } from '../lib/db';
 import { formatDuration } from '../lib/format';
@@ -29,6 +30,7 @@ export function Card({
     <View
       style={[
         styles.card,
+        cardShadow(colors),
         {
           backgroundColor: colors.surface,
           borderColor: colors.border,
@@ -48,6 +50,7 @@ export function PrimaryButton({
   variant = 'primary',
   disabled = false,
   loading = false,
+  icon,
   accessibilityLabel,
 }: {
   label: string;
@@ -56,6 +59,7 @@ export function PrimaryButton({
   variant?: 'primary' | 'secondary' | 'danger';
   disabled?: boolean;
   loading?: boolean;
+  icon?: keyof typeof Ionicons.glyphMap;
   accessibilityLabel?: string;
 }) {
   const bg =
@@ -86,8 +90,175 @@ export function PrimaryButton({
       {loading ? (
         <ActivityIndicator color={fg} />
       ) : (
-        <Text style={[styles.buttonText, { color: fg }]}>{label}</Text>
+        <View style={styles.buttonInner}>
+          {icon ? <Ionicons name={icon} size={20} color={fg} accessible={false} /> : null}
+          <Text style={[styles.buttonText, { color: fg }]}>{label}</Text>
+        </View>
       )}
+    </Pressable>
+  );
+}
+
+export function HeroHeader({
+  colors,
+  eyebrow,
+  title,
+  subtitle,
+  rightAction,
+  children,
+}: {
+  colors: ThemeColors;
+  eyebrow?: string;
+  title: string;
+  subtitle?: string;
+  rightAction?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  return (
+    <View style={[styles.heroWrap, { backgroundColor: colors.heroBg }]}>
+      <View
+        pointerEvents="none"
+        style={[styles.heroCircleLg, { backgroundColor: colors.heroAccent }]}
+      />
+      <View
+        pointerEvents="none"
+        style={[styles.heroCircleSm, { borderColor: colors.heroOverlay }]}
+      />
+      <View style={styles.heroTopRow}>
+        <View style={{ flex: 1, gap: 4 }}>
+          {eyebrow ? (
+            <Text style={[styles.heroEyebrow, { color: colors.heroSubtext }]}>{eyebrow}</Text>
+          ) : null}
+          <Text style={[styles.heroTitle, { color: colors.heroText }]}>{title}</Text>
+          {subtitle ? (
+            <Text style={[styles.heroSubtitle, { color: colors.heroSubtext }]}>{subtitle}</Text>
+          ) : null}
+        </View>
+        {rightAction}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+export function SearchFilterBar({
+  value,
+  onChangeText,
+  placeholder,
+  colors,
+  onDark = false,
+}: {
+  value: string;
+  onChangeText: (text: string) => void;
+  placeholder: string;
+  colors: ThemeColors;
+  onDark?: boolean;
+}) {
+  return (
+    <View
+      style={[
+        styles.searchBar,
+        {
+          backgroundColor: onDark ? colors.heroOverlay : colors.surface,
+          borderColor: onDark ? 'transparent' : colors.border,
+        },
+      ]}
+    >
+      <Ionicons
+        name="search"
+        size={20}
+        color={onDark ? colors.heroText : colors.textMuted}
+        accessible={false}
+      />
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={onDark ? colors.heroSubtext : colors.textMuted}
+        accessibilityLabel={placeholder}
+        style={[
+          styles.searchInput,
+          { color: onDark ? colors.heroText : colors.text },
+        ]}
+      />
+      {value.length > 0 ? (
+        <Pressable
+          onPress={() => onChangeText('')}
+          accessibilityRole="button"
+          accessibilityLabel={strings.common.cancel}
+          style={styles.searchClear}
+        >
+          <Ionicons
+            name="close-circle"
+            size={20}
+            color={onDark ? colors.heroText : colors.textMuted}
+          />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+export function SectionTile({
+  title,
+  countLabel,
+  icon = 'folder-open-outline',
+  selected,
+  colors,
+  onPress,
+}: {
+  title: string;
+  countLabel: string;
+  icon?: keyof typeof Ionicons.glyphMap;
+  selected: boolean;
+  colors: ThemeColors;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      accessibilityLabel={`${title}, ${countLabel}`}
+      style={({ pressed }) => [
+        styles.sectionTile,
+        cardShadow(colors),
+        {
+          backgroundColor: selected ? colors.primary : colors.surface,
+          borderColor: selected ? colors.primary : colors.border,
+          opacity: pressed ? 0.9 : 1,
+        },
+      ]}
+    >
+      <View
+        style={[
+          styles.sectionTileIcon,
+          { backgroundColor: selected ? colors.heroOverlay : colors.primarySoft },
+        ]}
+      >
+        <Ionicons
+          name={icon}
+          size={22}
+          color={selected ? colors.onPrimary : colors.primary}
+        />
+      </View>
+      <Text
+        numberOfLines={2}
+        style={[
+          styles.sectionTileTitle,
+          { color: selected ? colors.onPrimary : colors.text },
+        ]}
+      >
+        {title}
+      </Text>
+      <Text
+        style={[
+          styles.sectionTileCount,
+          { color: selected ? colors.heroSubtext : colors.textMuted },
+        ]}
+      >
+        {countLabel}
+      </Text>
     </Pressable>
   );
 }
@@ -322,16 +493,20 @@ export function MaterialRow({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${item.title}, ${stateBadge.label}`}
+      style={({ pressed }) => ({ opacity: pressed ? 0.92 : 1 })}
     >
-      <Card colors={colors}>
+      <Card colors={colors} style={styles.materialCard}>
         <View style={styles.materialRowTop}>
-          <Ionicons name={materialTypeIcon(item.item_type)} size={24} color={colors.primary} />
+          <View style={[styles.materialIconBox, { backgroundColor: colors.primarySoft }]}>
+            <Ionicons name={materialTypeIcon(item.item_type)} size={24} color={colors.primary} />
+          </View>
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={[styles.materialTitle, { color: colors.text }]}>{item.title}</Text>
             {metaParts ? (
               <Text style={[styles.metaText, { color: colors.textMuted }]}>{metaParts}</Text>
             ) : null}
           </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.textMuted} accessible={false} />
         </View>
 
         <View style={styles.badgeRow}>
@@ -407,17 +582,115 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   button: {
-    minHeight: type.minTouch,
+    minHeight: 50,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  buttonInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
   buttonText: {
     fontSize: type.label,
     fontWeight: '700',
     textAlign: 'center',
+  },
+  heroWrap: {
+    paddingTop: 52,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.lg,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+    overflow: 'hidden',
+    gap: spacing.md,
+  },
+  heroCircleLg: {
+    position: 'absolute',
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    top: -60,
+    right: -40,
+    opacity: 0.45,
+  },
+  heroCircleSm: {
+    position: 'absolute',
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    borderWidth: 2,
+    bottom: -40,
+    left: -30,
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  heroEyebrow: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  heroTitle: {
+    fontSize: 26,
+    fontWeight: '800',
+    lineHeight: 32,
+  },
+  heroSubtitle: {
+    fontSize: type.body,
+    lineHeight: 22,
+  },
+  searchBar: {
+    minHeight: type.minTouch,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    paddingHorizontal: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: type.body,
+    paddingVertical: 10,
+  },
+  searchClear: {
+    minWidth: 36,
+    minHeight: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionTile: {
+    flex: 1,
+    minWidth: '46%',
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    padding: spacing.md,
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  sectionTileIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  sectionTileTitle: {
+    fontSize: type.body,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  sectionTileCount: {
+    fontSize: 14,
+    fontWeight: '600',
   },
   badge: {
     flexDirection: 'row',
@@ -465,6 +738,7 @@ const styles = StyleSheet.create({
   screenContainer: {
     flexGrow: 1,
     padding: spacing.md,
+    paddingBottom: 104,
     gap: spacing.sm,
   },
   offlineBar: {
@@ -480,10 +754,20 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     flex: 1,
   },
+  materialCard: {
+    padding: spacing.md,
+  },
   materialRowTop: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: spacing.sm,
+  },
+  materialIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   materialTitle: {
     fontSize: type.body,

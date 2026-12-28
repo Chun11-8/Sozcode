@@ -239,7 +239,7 @@ export default function DownloadsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, padding: spacing.md, gap: spacing.sm },
+  container: { flexGrow: 1, padding: spacing.md, paddingBottom: 108, gap: spacing.sm },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   actionRow: { flexDirection: 'row', gap: spacing.sm },
   sectionHeader: { fontSize: type.title, fontWeight: '700', marginTop: spacing.sm },

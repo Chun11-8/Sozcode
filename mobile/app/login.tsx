@@ -9,11 +9,10 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../src/context/AppContext';
 import { ApiError } from '../src/lib/api';
-import { Card, PrimaryButton } from '../src/components/ui';
+import { Card, HeroHeader, PrimaryButton } from '../src/components/ui';
 import { radius, spacing, type } from '../src/theme/tokens';
 import { strings } from '../src/strings';
 
@@ -46,23 +45,25 @@ export default function LoginScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
+    <View style={[styles.safe, { backgroundColor: colors.background }]}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
       >
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-          <View style={styles.brand}>
-            <View style={[styles.logoBox, { backgroundColor: colors.primary }]}>
-              <Ionicons name="shield-checkmark" size={32} color={colors.onPrimary} />
-            </View>
-            <Text style={[styles.title, { color: colors.text }]}>{strings.appName}</Text>
-            <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-              {strings.login.subtitle}
-            </Text>
-          </View>
+          <HeroHeader
+            colors={colors}
+            title={strings.appName}
+            subtitle={strings.login.subtitle}
+            rightAction={
+              <View style={[styles.logoBox, { backgroundColor: colors.heroOverlay }]}>
+                <Ionicons name="shield-checkmark" size={28} color={colors.heroText} />
+              </View>
+            }
+          />
 
-          <Card colors={colors} style={{ gap: spacing.md }}>
+          <View style={styles.formWrap}>
+            <Card colors={colors} style={{ gap: spacing.md }}>
             <View style={{ gap: 6 }}>
               <Text style={[styles.label, { color: colors.text }]}>
                 {strings.login.emailLabel}
@@ -141,14 +142,16 @@ export default function LoginScreen() {
 
             <PrimaryButton
               label={strings.login.submit}
+              icon="log-in-outline"
               onPress={handleSubmit}
               colors={colors}
               loading={loading}
             />
           </Card>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -156,28 +159,18 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   container: {
     flexGrow: 1,
-    justifyContent: 'center',
-    padding: spacing.md,
     gap: spacing.lg,
   },
-  brand: {
-    alignItems: 'center',
-    gap: spacing.sm,
+  formWrap: {
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.xl,
   },
   logoBox: {
-    width: 64,
-    height: 64,
-    borderRadius: radius.lg,
+    width: 54,
+    height: 54,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  title: {
-    fontSize: type.headline,
-    fontWeight: '700',
-  },
-  subtitle: {
-    fontSize: type.body,
-    textAlign: 'center',
   },
   label: {
     fontSize: type.body,

@@ -90,31 +90,43 @@ export default function ProgressScreen() {
       ) : null}
 
       {/* P1: Two simple summaries (no quiz scores) */}
+      <View style={styles.summaryRow}>
+        <Card colors={colors} style={{ flex: 1 }}>
+          <View style={[styles.summaryIcon, { backgroundColor: colors.primarySoft }]}>
+            <Ionicons name="book-outline" size={20} color={colors.primary} />
+          </View>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>
+            {strings.progress.materialsDone(
+              progress.summary.materials_done,
+              progress.summary.materials_total
+            )}
+          </Text>
+          <ProgressBar
+            value={progress.summary.materials_done}
+            max={progress.summary.materials_total}
+            color={colors.primary}
+            bg={colors.surfaceAlt}
+          />
+        </Card>
+        <Card colors={colors} style={{ flex: 1 }}>
+          <View style={[styles.summaryIcon, { backgroundColor: colors.successBg }]}>
+            <Ionicons name="checkmark-circle-outline" size={20} color={colors.success} />
+          </View>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>
+            {strings.progress.classesAttended(
+              progress.summary.classes_attended,
+              progress.summary.classes_marked
+            )}
+          </Text>
+          <ProgressBar
+            value={progress.summary.classes_attended}
+            max={progress.summary.classes_marked}
+            color={colors.success}
+            bg={colors.surfaceAlt}
+          />
+        </Card>
+      </View>
       <Card colors={colors}>
-        <Text style={[styles.cardTitle, { color: colors.text }]}>
-          {strings.progress.materialsDone(
-            progress.summary.materials_done,
-            progress.summary.materials_total
-          )}
-        </Text>
-        <ProgressBar
-          value={progress.summary.materials_done}
-          max={progress.summary.materials_total}
-          color={colors.primary}
-          bg={colors.surfaceAlt}
-        />
-        <Text style={[styles.cardTitle, { color: colors.text, marginTop: spacing.sm }]}>
-          {strings.progress.classesAttended(
-            progress.summary.classes_attended,
-            progress.summary.classes_marked
-          )}
-        </Text>
-        <ProgressBar
-          value={progress.summary.classes_attended}
-          max={progress.summary.classes_marked}
-          color={colors.success}
-          bg={colors.surfaceAlt}
-        />
         <Text style={[styles.meta, { color: colors.textMuted }]}>
           {progress.stay_on_track.detail}
         </Text>
@@ -230,7 +242,15 @@ export default function ProgressScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, padding: spacing.md, gap: spacing.sm },
+  container: { flexGrow: 1, padding: spacing.md, paddingBottom: 108, gap: spacing.sm },
+  summaryRow: { flexDirection: 'row', gap: spacing.sm },
+  summaryIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   sectionHeader: { fontSize: type.title, fontWeight: '700', marginTop: spacing.sm },

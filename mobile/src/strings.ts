@@ -74,6 +74,8 @@ export const strings = {
     noticeWarning: 'Warning',
     noticeInfo: 'Info',
     online: 'Online',
+    greeting: (name: string) => `Hi, ${name}`,
+    yourCourse: 'Your course',
   },
   course: {
     title: 'Course',
@@ -88,6 +90,12 @@ export const strings = {
     courseWide: 'All classes',
     closedOffline: 'This item is closed.',
     watchedPercent: (pct: number) => `${pct}% watched`,
+    searchPlaceholder: 'Search materials...',
+    filterAll: 'All',
+    filterSaved: 'Saved',
+    sections: 'Sections',
+    allSections: 'All sections',
+    itemsCount: (n: number) => (n === 1 ? '1 item' : `${n} items`),
   },
   viewer: {
     markDone: 'Mark as done',
