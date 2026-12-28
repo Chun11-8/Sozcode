@@ -12,7 +12,8 @@ import {
   parseHttpRange,
 } from '../files.js';
 
-const uuidSchema = z.string().uuid();
+// Match PostgreSQL uuid format (including seeded/test IDs that do not use RFC 4122 version/variant bits).
+const uuidSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
 
 const watchSchema = z.object({
   // DECISIONS.md: ranges only — NEVER accept video duration from the phone.
