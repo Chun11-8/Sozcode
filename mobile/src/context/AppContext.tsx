@@ -1,0 +1,565 @@
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { AppState } from 'react-native';
+import NetInfo from '@react-native-community/netinfo';
+import { api, apiLogin, apiLogout, setApiSession, setOnSessionExpired, ApiError } from '../lib/api';
+import { loadSession, clearSession } from '../lib/secureStorage';
+import {
+  countQueuedActions,
+  getPref,
+  listSavedFiles,
+  loadCache,
+  saveCache,
+  setPref,
+  wipeLearnerData,
+  type SavedFileRecord,
+} from '../lib/db';
+import { flushQueue, queueAbsenceNote, queueComplete, queueWatch } from '../lib/sync';
+import {
+  deleteAllSavedFiles,
+  deleteSavedFile,
+  pauseAllActiveDownloads,
+  pruneInaccessibleFiles,
+  startOrQueueDownload,
+} from '../lib/downloads';
+import { isWifiUnmetered } from '../lib/format';
+import { lightColors, darkColors, type ThemeColors } from '../theme/tokens';
+import type {
+  AbsenceReason,
+  CourseRun,
+  HomeResponse,
+  MaterialItem,
+  MaterialsResponse,
+  ProgressResponse,
+  UserProfile,
+  WatchRange,
+} from '../types/api';
+
+interface AppContextValue {
+  booting: boolean;
+  user: UserProfile | null;
+  runs: CourseRun[];
+  activeRunId: string | null;
+  home: HomeResponse | null;
+  materialsData: MaterialsResponse | null;
+  progress: ProgressResponse | null;
+  lastUpdated: string | null;
+  isOffline: boolean;
+  isWifi: boolean;
+  wifiOnly: boolean;
+  darkMode: boolean;
+  colors: ThemeColors;
+  savedFiles: SavedFileRecord[];
+  unsentCount: number;
+  newMaterialsNotice: boolean;
+  toastMessage: string | null;
+  clearToast: () => void;
+  setActiveRun: (runId: string) => Promise<void>;
+  refreshAll: (runIdOverride?: string) => Promise<void>;
+  signIn: (email: string, password: string) => Promise<void>;
+  signOut: () => Promise<void>;
+  setWifiOnly: (val: boolean) => Promise<void>;
+  setDarkMode: (val: boolean) => Promise<void>;
+  markMaterialDone: (itemId: string) => Promise<void>;
+  sendWatchRanges: (itemId: string, ranges: WatchRange[]) => Promise<{
+    watched_seconds: number;
+    percent_watched: number;
+    completed_at: string | null;
+  } | null>;
+  saveAbsenceNote: (sessionId: string, reason: AbsenceReason, note: string) => Promise<'saved' | 'queued'>;
+  downloadMaterial: (item: MaterialItem, allowMobileOverride?: boolean) => Promise<'saved' | 'waiting_wifi' | 'failed'>;
+  removeSavedFile: (itemId: string) => Promise<void>;
+  removeAllSavedFiles: () => Promise<void>;
+  refreshSavedFiles: () => Promise<void>;
+  dismissNewMaterialsNotice: () => void;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [booting, setBooting] = useState(true);
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [refreshToken, setRefreshToken] = useState<string | undefined>(undefined);
+  const [runs, setRuns] = useState<CourseRun[]>([]);
+  const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const [home, setHome] = useState<HomeResponse | null>(null);
+  const [materialsData, setMaterialsData] = useState<MaterialsResponse | null>(null);
+  const [progress, setProgress] = useState<ProgressResponse | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+  const [isOffline, setIsOffline] = useState(false);
+  const [isWifi, setIsWifi] = useState(false);
+  const [wifiOnly, setWifiOnlyState] = useState(true); // D1: on by default
+  const [darkMode, setDarkModeState] = useState(false);
+  const [savedFiles, setSavedFiles] = useState<SavedFileRecord[]>([]);
+  const [unsentCount, setUnsentCount] = useState(0);
+  const [newMaterialsNotice, setNewMaterialsNotice] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const prevMaterialTotalRef = useRef<number | null>(null);
+  const userRef = useRef<UserProfile | null>(null);
+  userRef.current = user;
+  const activeRunRef = useRef<string | null>(null);
+  activeRunRef.current = activeRunId;
+  const wifiOnlyRef = useRef(true);
+  wifiOnlyRef.current = wifiOnly;
+
+  const colors = darkMode ? darkColors : lightColors;
+
+  const clearToast = useCallback(() => setToastMessage(null), []);
+
+  const refreshSavedFiles = useCallback(async () => {
+    const uid = userRef.current?.id;
+    if (!uid) {
+      setSavedFiles([]);
+      return;
+    }
+    const list = await listSavedFiles(uid);
+    setSavedFiles(list);
+  }, []);
+
+  const refreshUnsentCount = useCallback(async () => {
+    const uid = userRef.current?.id;
+    if (!uid) {
+      setUnsentCount(0);
+      return;
+    }
+    setUnsentCount(await countQueuedActions(uid));
+  }, []);
+
+  const resumeWaitingDownloads = useCallback(async () => {
+    const uid = userRef.current?.id;
+    const runId = activeRunRef.current;
+    if (!uid || !runId || !materialsData) return;
+    const list = await listSavedFiles(uid);
+    const waiting = list.filter((f) => f.status === 'waiting_wifi' && f.run_id === runId);
+    for (const rec of waiting) {
+      const mat = materialsData.materials.find((m) => m.id === rec.item_id);
+      if (!mat) continue;
+      await startOrQueueDownload({
+        userId: uid,
+        runId,
+        item: mat,
+        wifiOnly: wifiOnlyRef.current,
+        allowMobileOverride: false,
+        onUpdate: () => {
+          void refreshSavedFiles();
+        },
+      });
+    }
+    await refreshSavedFiles();
+  }, [materialsData, refreshSavedFiles]);
+
+  const loadRunFromCache = useCallback(async (uid: string, runId: string) => {
+    const [ch, cm, cp] = await Promise.all([
+      loadCache<HomeResponse>(uid, `home:${runId}`),
+      loadCache<MaterialsResponse>(uid, `materials:${runId}`),
+      loadCache<ProgressResponse>(uid, `progress:${runId}`),
+    ]);
+    if (ch) {
+      setHome(ch.data);
+      setLastUpdated(ch.updatedAt);
+    }
+    if (cm) setMaterialsData(cm.data);
+    if (cp) setProgress(cp.data);
+  }, []);
+
+  const refreshAll = useCallback(
+    async (runIdOverride?: string) => {
+      const uid = userRef.current?.id;
+      if (!uid) return;
+
+      // Flush offline queue first so server returns up-to-date progress (O3).
+      try {
+        const flushed = await flushQueue(uid);
+        if (flushed.droppedRefused > 0) {
+          setToastMessage('Access ended for an older update. It was removed.');
+        }
+        await refreshUnsentCount();
+      } catch {
+        // Offline — continue loading saved data.
+      }
+
+      try {
+        const { runs: fetchedRuns } = await api.getRuns();
+        setRuns(fetchedRuns);
+        await saveCache(uid, 'runs', fetchedRuns);
+        setIsOffline(false);
+
+        if (fetchedRuns.length === 0) {
+          setActiveRunId(null);
+          setHome(null);
+          setMaterialsData(null);
+          setProgress(null);
+          return;
+        }
+
+        const targetRunId =
+          runIdOverride && fetchedRuns.some((r) => r.id === runIdOverride)
+            ? runIdOverride
+            : activeRunRef.current && fetchedRuns.some((r) => r.id === activeRunRef.current)
+              ? activeRunRef.current
+              : fetchedRuns[0].id;
+
+        setActiveRunId(targetRunId);
+        await setPref(`active_run:${uid}`, targetRunId);
+
+        const [h, m, p] = await Promise.all([
+          api.getHome(targetRunId),
+          api.getMaterials(targetRunId),
+          api.getProgress(targetRunId),
+        ]);
+
+        // P4: detect newly opened materials increasing total countable count.
+        const newTotal = h.summary.materials_total;
+        if (prevMaterialTotalRef.current !== null && newTotal > prevMaterialTotalRef.current) {
+          setNewMaterialsNotice(true);
+        }
+        prevMaterialTotalRef.current = newTotal;
+
+        setHome(h);
+        setMaterialsData(m);
+        setProgress(p);
+
+        const updatedAt = await saveCache(uid, `home:${targetRunId}`, h);
+        await saveCache(uid, `materials:${targetRunId}`, m);
+        await saveCache(uid, `progress:${targetRunId}`, p);
+        setLastUpdated(updatedAt);
+
+        // D11: delete saved files that the learner can no longer see.
+        const visibleIds = new Set(m.materials.map((item) => item.id));
+        await pruneInaccessibleFiles(uid, targetRunId, visibleIds);
+        await refreshSavedFiles();
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          return; // Session expired handler clears state.
+        }
+        setIsOffline(true);
+        const cachedRuns = await loadCache<CourseRun[]>(uid, 'runs');
+        if (cachedRuns) {
+          setRuns(cachedRuns.data);
+          const fallbackRun =
+            runIdOverride ?? activeRunRef.current ?? cachedRuns.data[0]?.id ?? null;
+          if (fallbackRun) {
+            setActiveRunId(fallbackRun);
+            await loadRunFromCache(uid, fallbackRun);
+          }
+        }
+        await refreshSavedFiles();
+      }
+    },
+    [loadRunFromCache, refreshSavedFiles, refreshUnsentCount]
+  );
+
+  // Boot from SecureStore + SQLite preferences.
+  useEffect(() => {
+    let mounted = true;
+    setOnSessionExpired(() => {
+      setUser(null);
+      setRefreshToken(undefined);
+      setRuns([]);
+      setActiveRunId(null);
+      setHome(null);
+      setMaterialsData(null);
+      setProgress(null);
+    });
+
+    (async () => {
+      try {
+        const [savedWifi, savedDark, stored] = await Promise.all([
+          getPref('wifi_only'),
+          getPref('dark_mode'),
+          loadSession(),
+        ]);
+        if (!mounted) return;
+        if (savedWifi !== null) setWifiOnlyState(savedWifi === 'true');
+        if (savedDark !== null) setDarkModeState(savedDark === 'true');
+
+        if (stored) {
+          setApiSession(stored);
+          setUser(stored.user);
+          setRefreshToken(stored.refreshToken);
+          userRef.current = stored.user;
+
+          // O1: Show saved info first, then refresh from API.
+          const cachedRuns = await loadCache<CourseRun[]>(stored.user.id, 'runs');
+          const lastRunPref = await getPref(`active_run:${stored.user.id}`);
+          if (cachedRuns?.data) {
+            setRuns(cachedRuns.data);
+            const startRun = lastRunPref ?? cachedRuns.data[0]?.id ?? null;
+            if (startRun) {
+              setActiveRunId(startRun);
+              activeRunRef.current = startRun;
+              await loadRunFromCache(stored.user.id, startRun);
+            }
+          }
+          await refreshSavedFiles();
+          await refreshUnsentCount();
+          void refreshAll(lastRunPref ?? undefined);
+        }
+      } finally {
+        if (mounted) setBooting(false);
+      }
+    })();
+
+    return () => {
+      mounted = false;
+    };
+  }, [loadRunFromCache, refreshAll, refreshSavedFiles, refreshUnsentCount]);
+
+  // Network listener: flush queue on reconnect, pause downloads if Wi-Fi drops, resume on Wi-Fi.
+  useEffect(() => {
+    const unsub = NetInfo.addEventListener((state) => {
+      const online = Boolean(state.isConnected && state.isInternetReachable !== false);
+      const wifi = isWifiUnmetered(state);
+      setIsOffline(!online);
+      setIsWifi(wifi);
+
+      const uid = userRef.current?.id;
+      if (!uid) return;
+
+      if (!wifi && wifiOnlyRef.current) {
+        void pauseAllActiveDownloads(uid).then(() => refreshSavedFiles());
+      }
+      if (online) {
+        void flushQueue(uid).then(async (res) => {
+          if (res.sent > 0) await refreshAll();
+          if (res.droppedRefused > 0) {
+            setToastMessage('Access ended for an older update. It was removed.');
+          }
+          await refreshUnsentCount();
+        });
+      }
+      if (online && wifi) {
+        void resumeWaitingDownloads();
+      }
+    });
+    return () => unsub();
+  }, [refreshAll, refreshSavedFiles, refreshUnsentCount, resumeWaitingDownloads]);
+
+  // Refresh & flush when returning to foreground (O3, D5).
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active' && userRef.current) {
+        void refreshAll();
+        if (isWifi) void resumeWaitingDownloads();
+      }
+    });
+    return () => sub.remove();
+  }, [isWifi, refreshAll, resumeWaitingDownloads]);
+
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      const session = await apiLogin(email, password);
+      setUser(session.user);
+      setRefreshToken(session.refreshToken);
+      userRef.current = session.user;
+      prevMaterialTotalRef.current = null;
+      setNewMaterialsNotice(false);
+      await refreshAll();
+    },
+    [refreshAll]
+  );
+
+  // L4 & T17: Sign out clears tokens, saved files, cache, and queue for this learner.
+  const signOut = useCallback(async () => {
+    const uid = userRef.current?.id;
+    const rt = refreshToken;
+    await apiLogout(rt);
+    if (uid) {
+      await deleteAllSavedFiles(uid);
+      await wipeLearnerData(uid);
+    }
+    await clearSession();
+    setApiSession(null);
+    setUser(null);
+    setRefreshToken(undefined);
+    setRuns([]);
+    setActiveRunId(null);
+    setHome(null);
+    setMaterialsData(null);
+    setProgress(null);
+    setSavedFiles([]);
+    setUnsentCount(0);
+    setLastUpdated(null);
+    prevMaterialTotalRef.current = null;
+  }, [refreshToken]);
+
+  const setActiveRun = useCallback(
+    async (runId: string) => {
+      const uid = userRef.current?.id;
+      setActiveRunId(runId);
+      activeRunRef.current = runId;
+      if (uid) {
+        await setPref(`active_run:${uid}`, runId);
+        await loadRunFromCache(uid, runId);
+      }
+      await refreshAll(runId);
+    },
+    [loadRunFromCache, refreshAll]
+  );
+
+  const setWifiOnly = useCallback(
+    async (val: boolean) => {
+      setWifiOnlyState(val);
+      wifiOnlyRef.current = val;
+      await setPref('wifi_only', val ? 'true' : 'false');
+      if (val && !isWifi && userRef.current) {
+        await pauseAllActiveDownloads(userRef.current.id);
+        await refreshSavedFiles();
+      }
+    },
+    [isWifi, refreshSavedFiles]
+  );
+
+  const setDarkMode = useCallback(async (val: boolean) => {
+    setDarkModeState(val);
+    await setPref('dark_mode', val ? 'true' : 'false');
+  }, []);
+
+  const markMaterialDone = useCallback(
+    async (itemId: string) => {
+      const uid = userRef.current?.id;
+      const runId = activeRunRef.current;
+      if (!uid || !runId) return;
+      try {
+        await api.completeMaterial(runId, itemId);
+        await refreshAll(runId);
+      } catch (err) {
+        if (err instanceof ApiError && (err.status === 403 || err.status === 400)) {
+          setToastMessage(err.message);
+          return;
+        }
+        await queueComplete(uid, runId, itemId);
+        await refreshUnsentCount();
+        setToastMessage('Saved on this phone. It will send when online.');
+      }
+    },
+    [refreshAll, refreshUnsentCount]
+  );
+
+  const sendWatchRanges = useCallback(
+    async (itemId: string, ranges: WatchRange[]) => {
+      const uid = userRef.current?.id;
+      const runId = activeRunRef.current;
+      if (!uid || !runId || ranges.length === 0) return null;
+      try {
+        const res = await api.recordWatch(runId, itemId, ranges);
+        return res;
+      } catch (err) {
+        if (err instanceof ApiError && (err.status === 403 || err.status === 400)) {
+          setToastMessage(err.message);
+          return null;
+        }
+        await queueWatch(uid, runId, itemId, ranges);
+        await refreshUnsentCount();
+        return null;
+      }
+    },
+    [refreshUnsentCount]
+  );
+
+  const saveAbsenceNote = useCallback(
+    async (sessionId: string, reason: AbsenceReason, note: string) => {
+      const uid = userRef.current?.id;
+      if (!uid) return 'queued';
+      try {
+        await api.saveAbsenceNote(sessionId, reason, note);
+        await refreshAll();
+        return 'saved';
+      } catch (err) {
+        if (err instanceof ApiError && (err.status === 403 || err.status === 400)) {
+          throw err;
+        }
+        await queueAbsenceNote(uid, sessionId, reason, note);
+        await refreshUnsentCount();
+        return 'queued';
+      }
+    },
+    [refreshAll, refreshUnsentCount]
+  );
+
+  const downloadMaterial = useCallback(
+    async (item: MaterialItem, allowMobileOverride = false) => {
+      const uid = userRef.current?.id;
+      const runId = activeRunRef.current;
+      if (!uid || !runId) return 'failed';
+      const result = await startOrQueueDownload({
+        userId: uid,
+        runId,
+        item,
+        wifiOnly: wifiOnlyRef.current,
+        allowMobileOverride,
+        onUpdate: () => {
+          void refreshSavedFiles();
+        },
+      });
+      await refreshSavedFiles();
+      return result;
+    },
+    [refreshSavedFiles]
+  );
+
+  const removeSavedFile = useCallback(
+    async (itemId: string) => {
+      const found = savedFiles.find((f) => f.item_id === itemId);
+      if (found) {
+        await deleteSavedFile(found.item_id, found.local_uri);
+        await refreshSavedFiles();
+      }
+    },
+    [refreshSavedFiles, savedFiles]
+  );
+
+  const removeAllSavedFiles = useCallback(async () => {
+    const uid = userRef.current?.id;
+    if (!uid) return;
+    await deleteAllSavedFiles(uid);
+    await refreshSavedFiles();
+  }, [refreshSavedFiles]);
+
+  return (
+    <AppContext.Provider
+      value={{
+        booting,
+        user,
+        runs,
+        activeRunId,
+        home,
+        materialsData,
+        progress,
+        lastUpdated,
+        isOffline,
+        isWifi,
+        wifiOnly,
+        darkMode,
+        colors,
+        savedFiles,
+        unsentCount,
+        newMaterialsNotice,
+        toastMessage,
+        clearToast,
+        setActiveRun,
+        refreshAll,
+        signIn,
+        signOut,
+        setWifiOnly,
+        setDarkMode,
+        markMaterialDone,
+        sendWatchRanges,
+        saveAbsenceNote,
+        downloadMaterial,
+        removeSavedFile,
+        removeAllSavedFiles,
+        refreshSavedFiles,
+        dismissNewMaterialsNotice: () => setNewMaterialsNotice(false),
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+}
+
+export function useApp(): AppContextValue {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used inside AppProvider');
+  return ctx;
+}

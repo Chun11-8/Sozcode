@@ -1,0 +1,12 @@
+{
+  "name": "n2hub-learner-app",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "db:reset": "bash db/reset.sh",
+    "test:db": "node --test db/tests/security.test.mjs",
+    "test:server": "npm --prefix server test",
+    "test:mobile": "npm --prefix mobile test",
+    "typecheck": "npm --prefix server run typecheck && npm --prefix mobile run typecheck"
+  }
+}
