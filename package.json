@@ -7,6 +7,13 @@
     "test:db": "node --test db/tests/security.test.mjs",
     "test:server": "npm --prefix server test",
     "test:mobile": "npm --prefix mobile test",
-    "typecheck": "npm --prefix server run typecheck && npm --prefix mobile run typecheck"
+    "typecheck": "npm --prefix server run typecheck && npm --prefix mobile run typecheck",
+    "android": "expo run:android",
+    "ios": "expo run:ios"
+  },
+  "dependencies": {
+    "expo": "~51.0.28",
+    "react": "18.2.0",
+    "react-native": "0.74.5"
   }
 }
