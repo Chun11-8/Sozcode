@@ -342,12 +342,12 @@ BEGIN
   v_watched := LEAST(v_watched, v_duration);
   v_percent := LEAST(100, floor((v_watched::numeric / v_duration::numeric) * 100)::integer)::smallint;
 
-  SELECT COALESCE(NULLIF(btrim(value), '')::integer, 90)
+  SELECT NULLIF(btrim(value), '')::integer
     INTO v_threshold
     FROM public.school_settings
    WHERE key = 'video_complete_percent';
   IF v_threshold IS NULL THEN
-    v_threshold := 90;
+    RAISE EXCEPTION 'Missing required school_settings key: video_complete_percent';
   END IF;
 
   SELECT lvp.completed_at
