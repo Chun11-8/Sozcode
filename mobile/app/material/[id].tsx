@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import Pdf from 'react-native-pdf';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -46,9 +46,14 @@ function LocalVideoPlayer({
   );
 
   const pendingRef = useRef<WatchRange[]>([]);
+  const savedRangesRef = useRef<WatchRange[]>(item.ranges);
   const prevSecRef = useRef<number | null>(null);
   const [liveRanges, setLiveRanges] = useState<WatchRange[]>(item.ranges);
   const [videoError, setVideoError] = useState(false);
+
+  useEffect(() => {
+    savedRangesRef.current = duration > 0 ? mergeRanges([...savedRangesRef.current, ...item.ranges], duration) : item.ranges;
+  }, [item.ranges, duration]);
 
   const player = useVideoPlayer(sourceUri, (p) => {
     if (resumeAt > 0) {
@@ -61,8 +66,11 @@ function LocalVideoPlayer({
     if (pendingRef.current.length === 0) return;
     const toSend = pendingRef.current;
     pendingRef.current = [];
+    savedRangesRef.current =
+      duration > 0 ? mergeRanges([...savedRangesRef.current, ...toSend], duration) : [...savedRangesRef.current, ...toSend];
+    setLiveRanges(savedRangesRef.current);
     await onSaveRanges(toSend);
-  }, [onSaveRanges]);
+  }, [onSaveRanges, duration]);
 
   useEffect(() => {
     const timeSub = player.addListener('timeUpdate', ({ currentTime }) => {
@@ -71,7 +79,7 @@ function LocalVideoPlayer({
         const addedSec =
           prevSecRef.current !== null ? Math.max(0, currentTime - prevSecRef.current) : 0;
         pendingRef.current = updated;
-        setLiveRanges(mergeRanges([...item.ranges, ...updated], duration));
+        setLiveRanges(mergeRanges([...savedRangesRef.current, ...updated], duration));
         if (!sourceUri.startsWith('file://') && addedSec > 0 && item.size_bytes > 0 && duration > 0) {
           const estBytes = (addedSec / duration) * item.size_bytes;
           void logUsage(userId, isWifi ? 'wifi' : 'mobile', 'video', estBytes);
@@ -118,7 +126,7 @@ function LocalVideoPlayer({
 
   return (
     <View style={{ gap: spacing.sm }}>
-      <View style={styles.videoBox}>
+      <View style={[styles.videoBox, { backgroundColor: colors.videoBackdrop }]}>
         <VideoView
           player={player}
           style={styles.video}
@@ -149,7 +157,7 @@ function EmbeddedYouTubePlayer({
 }) {
   const { colors } = useApp();
   const videoId = extractYouTubeVideoId(item.content);
-  const duration = item.duration_seconds ?? 600;
+  const duration = item.duration_seconds ?? 0;
   const resumeAt = useMemo(
     () => lastResumeSecond(item.ranges, duration),
     [item.ranges, duration]
@@ -157,17 +165,25 @@ function EmbeddedYouTubePlayer({
 
   const playerRef = useRef<YoutubeIframeRef | null>(null);
   const pendingRef = useRef<WatchRange[]>([]);
+  const savedRangesRef = useRef<WatchRange[]>(item.ranges);
   const prevSecRef = useRef<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [liveRanges, setLiveRanges] = useState<WatchRange[]>(item.ranges);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    savedRangesRef.current = duration > 0 ? mergeRanges([...savedRangesRef.current, ...item.ranges], duration) : item.ranges;
+  }, [item.ranges, duration]);
+
   const flush = useCallback(async () => {
     if (pendingRef.current.length === 0) return;
     const toSend = pendingRef.current;
     pendingRef.current = [];
+    savedRangesRef.current =
+      duration > 0 ? mergeRanges([...savedRangesRef.current, ...toSend], duration) : [...savedRangesRef.current, ...toSend];
+    setLiveRanges(savedRangesRef.current);
     await onSaveRanges(toSend);
-  }, [onSaveRanges]);
+  }, [onSaveRanges, duration]);
 
   useEffect(() => {
     if (!playing) return;
@@ -178,9 +194,11 @@ function EmbeddedYouTubePlayer({
         if (updated !== pendingRef.current && prevSecRef.current !== null) {
           const delta = Math.max(0, cur - prevSecRef.current);
           pendingRef.current = updated;
-          setLiveRanges(mergeRanges([...item.ranges, ...updated], duration));
-          const estBytes = estimateYouTubeBytesForSeconds(delta, youtubeMbPerMinute);
-          void logUsage(userId, isWifi ? 'wifi' : 'mobile', 'youtube', estBytes);
+          setLiveRanges(mergeRanges([...savedRangesRef.current, ...updated], duration));
+          if (youtubeMbPerMinute > 0) {
+            const estBytes = estimateYouTubeBytesForSeconds(delta, youtubeMbPerMinute);
+            void logUsage(userId, isWifi ? 'wifi' : 'mobile', 'youtube', estBytes);
+          }
         }
         prevSecRef.current = cur;
       } catch {
@@ -204,7 +222,7 @@ function EmbeddedYouTubePlayer({
     };
   }, [flush]);
 
-  if (!videoId) {
+  if (!videoId || duration <= 0) {
     return (
       <Card colors={colors}>
         <Text style={[styles.body, { color: colors.text }]}>{strings.common.fileCannotOpen}</Text>
@@ -253,6 +271,7 @@ function EmbeddedYouTubePlayer({
 
 export default function MaterialViewerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
   const {
     user,
     activeRunId,
@@ -272,6 +291,12 @@ export default function MaterialViewerScreen() {
     () => materialsData?.materials.find((m) => m.id === id) ?? null,
     [materialsData, id]
   );
+  const nextItem = useMemo(() => {
+    if (!materialsData || !item) return null;
+    const idx = materialsData.materials.findIndex((m) => m.id === item.id);
+    if (idx === -1) return null;
+    return materialsData.materials.slice(idx + 1).find((m) => m.item_type !== 'text') ?? null;
+  }, [materialsData, item]);
   const saved = useMemo(
     () => savedFiles.find((f) => f.item_id === id && f.status === 'saved') ?? null,
     [savedFiles, id]
@@ -541,7 +566,7 @@ export default function MaterialViewerScreen() {
           ) : (
             <EmbeddedYouTubePlayer
               item={item}
-              youtubeMbPerMinute={materialsData?.settings.youtube_mb_per_minute ?? 5}
+              youtubeMbPerMinute={materialsData?.settings.youtube_mb_per_minute ?? 0}
               isWifi={isWifi}
               userId={user.id}
               onSaveRanges={handleSaveRanges}
@@ -560,6 +585,14 @@ export default function MaterialViewerScreen() {
             loading={busy}
             onPress={() => void handleMarkDone()}
           />
+          {item.state === 'Done' && nextItem ? (
+            <PrimaryButton
+              label={strings.common.next}
+              variant="secondary"
+              colors={colors}
+              onPress={() => router.replace(`/material/${nextItem.id}`)}
+            />
+          ) : null}
           {item.item_type === 'file' && !saved ? (
             <PrimaryButton
               label={strings.viewer.saveToPhone}
@@ -592,7 +625,7 @@ const styles = StyleSheet.create({
   meta: { fontSize: 14 },
   pdfBox: { height: 480, borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
   pdf: { flex: 1, width: '100%' },
-  videoBox: { height: 220, backgroundColor: '#000', borderRadius: 12, overflow: 'hidden' },
+  videoBox: { height: 220, borderRadius: 12, overflow: 'hidden' },
   video: { width: '100%', height: '100%' },
   footer: {
     padding: spacing.md,

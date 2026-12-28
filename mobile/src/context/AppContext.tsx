@@ -22,6 +22,8 @@ import {
   startOrQueueDownload,
 } from '../lib/downloads';
 import { isWifiUnmetered } from '../lib/format';
+import { mergeRanges } from '../lib/videoRanges';
+import { strings } from '../strings';
 import { lightColors, darkColors, type ThemeColors } from '../theme/tokens';
 import type {
   AbsenceReason,
@@ -44,6 +46,7 @@ interface AppContextValue {
   progress: ProgressResponse | null;
   lastUpdated: string | null;
   isOffline: boolean;
+  loadError: string | null;
   isWifi: boolean;
   wifiOnly: boolean;
   darkMode: boolean;
@@ -86,6 +89,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [progress, setProgress] = useState<ProgressResponse | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isWifi, setIsWifi] = useState(false);
   const [wifiOnly, setWifiOnlyState] = useState(true); // D1: on by default
   const [darkMode, setDarkModeState] = useState(false);
@@ -95,6 +99,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const prevMaterialTotalRef = useRef<number | null>(null);
+  const resumingDownloadsRef = useRef(false);
   const userRef = useRef<UserProfile | null>(null);
   userRef.current = user;
   const activeRunRef = useRef<string | null>(null);
@@ -128,24 +133,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const resumeWaitingDownloads = useCallback(async () => {
     const uid = userRef.current?.id;
     const runId = activeRunRef.current;
-    if (!uid || !runId || !materialsData) return;
-    const list = await listSavedFiles(uid);
-    const waiting = list.filter((f) => f.status === 'waiting_wifi' && f.run_id === runId);
-    for (const rec of waiting) {
-      const mat = materialsData.materials.find((m) => m.id === rec.item_id);
-      if (!mat) continue;
-      await startOrQueueDownload({
-        userId: uid,
-        runId,
-        item: mat,
-        wifiOnly: wifiOnlyRef.current,
-        allowMobileOverride: false,
-        onUpdate: () => {
-          void refreshSavedFiles();
-        },
-      });
+    if (!uid || !runId || !materialsData || resumingDownloadsRef.current) return;
+    resumingDownloadsRef.current = true;
+    try {
+      const list = await listSavedFiles(uid);
+      const waiting = list.filter((f) => f.status === 'waiting_wifi' && f.run_id === runId);
+      for (const rec of waiting) {
+        const mat = materialsData.materials.find((m) => m.id === rec.item_id);
+        if (!mat) continue;
+        await startOrQueueDownload({
+          userId: uid,
+          runId,
+          item: mat,
+          wifiOnly: wifiOnlyRef.current,
+          allowMobileDownload: materialsData.settings.allow_mobile_download,
+          allowMobileOverride: false,
+          onUpdate: () => {
+            void refreshSavedFiles();
+          },
+        });
+      }
+      await refreshSavedFiles();
+    } finally {
+      resumingDownloadsRef.current = false;
     }
-    await refreshSavedFiles();
   }, [materialsData, refreshSavedFiles]);
 
   const loadRunFromCache = useCallback(async (uid: string, runId: string) => {
@@ -171,7 +182,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       try {
         const flushed = await flushQueue(uid);
         if (flushed.droppedRefused > 0) {
-          setToastMessage('Access ended for an older update. It was removed.');
+          setToastMessage(strings.common.refusedItem);
         }
         await refreshUnsentCount();
       } catch {
@@ -183,6 +194,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setRuns(fetchedRuns);
         await saveCache(uid, 'runs', fetchedRuns);
         setIsOffline(false);
+        setLoadError(null);
 
         if (fetchedRuns.length === 0) {
           setActiveRunId(null);
@@ -232,7 +244,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (err instanceof ApiError && err.status === 401) {
           return; // Session expired handler clears state.
         }
-        setIsOffline(true);
+        if (err instanceof ApiError) {
+          // H4: HTTP 5xx / unexpected API errors show ErrorState instead of offline mode.
+          setIsOffline(false);
+          setLoadError(strings.common.somethingWrong);
+        } else {
+          setIsOffline(true);
+          setLoadError(null);
+        }
         const cachedRuns = await loadCache<CourseRun[]>(uid, 'runs');
         if (cachedRuns) {
           setRuns(cachedRuns.data);
@@ -323,7 +342,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         void flushQueue(uid).then(async (res) => {
           if (res.sent > 0) await refreshAll();
           if (res.droppedRefused > 0) {
-            setToastMessage('Access ended for an older update. It was removed.');
+            setToastMessage(strings.common.refusedItem);
           }
           await refreshUnsentCount();
         });
@@ -346,6 +365,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => sub.remove();
   }, [isWifi, refreshAll, resumeWaitingDownloads]);
 
+  // H5: Resume waiting downloads once materialsData finishes loading on Wi-Fi.
+  useEffect(() => {
+    if (isWifi && !isOffline && materialsData && user) {
+      void resumeWaitingDownloads();
+    }
+  }, [isWifi, isOffline, materialsData, user, resumeWaitingDownloads]);
+
   const signIn = useCallback(
     async (email: string, password: string) => {
       const session = await apiLogin(email, password);
@@ -359,11 +385,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [refreshAll]
   );
 
-  // L4 & T17: Sign out clears tokens, saved files, cache, and queue for this learner.
+  // L4 & T17 & M12: Sign out clears local data immediately and revokes token without blocking on slow network.
   const signOut = useCallback(async () => {
     const uid = userRef.current?.id;
     const rt = refreshToken;
-    await apiLogout(rt);
     if (uid) {
       await deleteAllSavedFiles(uid);
       await wipeLearnerData(uid);
@@ -380,7 +405,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setSavedFiles([]);
     setUnsentCount(0);
     setLastUpdated(null);
+    setLoadError(null);
     prevMaterialTotalRef.current = null;
+    void apiLogout(rt);
   }, [refreshToken]);
 
   const setActiveRun = useCallback(
@@ -430,7 +457,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         await queueComplete(uid, runId, itemId);
         await refreshUnsentCount();
-        setToastMessage('Saved on this phone. It will send when online.');
+        setToastMessage(strings.common.sentLater);
       }
     },
     [refreshAll, refreshUnsentCount]
@@ -443,6 +470,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!uid || !runId || ranges.length === 0) return null;
       try {
         const res = await api.recordWatch(runId, itemId, ranges);
+        setMaterialsData((prev) => {
+          if (!prev) return prev;
+          const nextMaterials = prev.materials.map((m) => {
+            if (m.id !== itemId) return m;
+            const duration = m.duration_seconds ?? 0;
+            const merged =
+              duration > 0 ? mergeRanges([...m.ranges, ...ranges], duration) : [...m.ranges, ...ranges];
+            return {
+              ...m,
+              ranges: merged,
+              watched_seconds: res.watched_seconds,
+              percent_watched: res.percent_watched,
+              state: res.completed_at ? ('Done' as const) : res.watched_seconds > 0 ? ('Started' as const) : m.state,
+            };
+          });
+          const nextData = { ...prev, materials: nextMaterials };
+          void saveCache(uid, `materials:${runId}`, nextData);
+          return nextData;
+        });
         return res;
       } catch (err) {
         if (err instanceof ApiError && (err.status === 403 || err.status === 400)) {
@@ -487,6 +533,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         runId,
         item,
         wifiOnly: wifiOnlyRef.current,
+        allowMobileDownload: materialsData?.settings.allow_mobile_download ?? false,
         allowMobileOverride,
         onUpdate: () => {
           void refreshSavedFiles();
@@ -495,7 +542,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       await refreshSavedFiles();
       return result;
     },
-    [refreshSavedFiles]
+    [materialsData, refreshSavedFiles]
   );
 
   const removeSavedFile = useCallback(
@@ -528,6 +575,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         progress,
         lastUpdated,
         isOffline,
+        loadError,
         isWifi,
         wifiOnly,
         darkMode,

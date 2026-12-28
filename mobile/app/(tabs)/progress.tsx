@@ -3,7 +3,15 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../../src/context/AppContext';
-import { Card, IconBadge, LoadingPlaceholders, PrimaryButton, ProgressBar } from '../../src/components/ui';
+import {
+  Card,
+  EmptyState,
+  ErrorState,
+  IconBadge,
+  LoadingPlaceholders,
+  PrimaryButton,
+  ProgressBar,
+} from '../../src/components/ui';
 import { formatShortDate, formatTime12h } from '../../src/lib/format';
 import { spacing, type } from '../../src/theme/tokens';
 import { strings } from '../../src/strings';
@@ -13,6 +21,7 @@ export default function ProgressScreen() {
     progress,
     runs,
     isOffline,
+    loadError,
     newMaterialsNotice,
     dismissNewMaterialsNotice,
     colors,
@@ -27,13 +36,19 @@ export default function ProgressScreen() {
     setRefreshing(false);
   };
 
+  if (loadError && !progress) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <ErrorState message={loadError} colors={colors} onRetry={onRefresh} />
+      </View>
+    );
+  }
+
   if (!progress && !isOffline) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         {runs.length === 0 ? (
-          <Card colors={colors}>
-            <Text style={[styles.body, { color: colors.text }]}>{strings.common.noCourse}</Text>
-          </Card>
+          <EmptyState message={strings.common.noCourse} colors={colors} />
         ) : (
           <LoadingPlaceholders colors={colors} />
         )}
@@ -44,12 +59,13 @@ export default function ProgressScreen() {
   if (!progress) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <Card colors={colors}>
-          <Text style={[styles.body, { color: colors.text }]}>
-            {strings.common.offlineNoSaved}
-          </Text>
-          <PrimaryButton label={strings.common.tryAgain} onPress={onRefresh} colors={colors} />
-        </Card>
+        <EmptyState
+          icon="cloud-offline"
+          message={strings.common.offlineNoSaved}
+          colors={colors}
+          actionLabel={strings.common.tryAgain}
+          onAction={onRefresh}
+        />
       </View>
     );
   }
@@ -104,38 +120,7 @@ export default function ProgressScreen() {
         </Text>
       </Card>
 
-      {/* P2: Progress by section */}
-      <Text style={[styles.sectionHeader, { color: colors.text }]}>
-        {strings.progress.bySection}
-      </Text>
-      <Card colors={colors}>
-        {progress.sections.length === 0 ? (
-          <Text style={[styles.body, { color: colors.textMuted }]}>
-            {strings.common.nothingYet}
-          </Text>
-        ) : (
-          progress.sections.map((sec) => (
-            <View key={sec.section_name} style={{ gap: 6 }}>
-              <View style={styles.rowBetween}>
-                <Text style={[styles.body, { color: colors.text, fontWeight: '600' }]}>
-                  {sec.section_name}
-                </Text>
-                <Text style={[styles.body, { color: colors.textMuted }]}>
-                  {sec.done} of {sec.total}
-                </Text>
-              </View>
-              <ProgressBar
-                value={sec.done}
-                max={sec.total}
-                color={colors.primary}
-                bg={colors.surfaceAlt}
-              />
-            </View>
-          ))
-        )}
-      </Card>
-
-      {/* P2: What is left */}
+      {/* P2: What is left (shown before By section per Part B brief) */}
       <Text style={[styles.sectionHeader, { color: colors.text }]}>
         {strings.progress.whatIsLeft}
       </Text>
@@ -151,7 +136,7 @@ export default function ProgressScreen() {
             key={item.id}
             onPress={() => router.push(`/material/${item.id}`)}
             accessibilityRole="button"
-            accessibilityLabel={`Open ${item.title}`}
+            accessibilityLabel={strings.common.openItemLabel(item.title)}
           >
             <Card colors={colors}>
               <View style={styles.rowBetween}>
@@ -169,6 +154,37 @@ export default function ProgressScreen() {
           </Pressable>
         ))
       )}
+
+      {/* P2: Progress by section */}
+      <Text style={[styles.sectionHeader, { color: colors.text }]}>
+        {strings.progress.bySection}
+      </Text>
+      <Card colors={colors}>
+        {progress.sections.length === 0 ? (
+          <Text style={[styles.body, { color: colors.textMuted }]}>
+            {strings.common.nothingYet}
+          </Text>
+        ) : (
+          progress.sections.map((sec) => (
+            <View key={sec.section_name} style={{ gap: 6 }}>
+              <View style={styles.rowBetween}>
+                <Text style={[styles.body, { color: colors.text, fontWeight: '600' }]}>
+                  {sec.section_name}
+                </Text>
+                <Text style={[styles.body, { color: colors.textMuted }]}>
+                  {strings.progress.ofCount(sec.done, sec.total)}
+                </Text>
+              </View>
+              <ProgressBar
+                value={sec.done}
+                max={sec.total}
+                color={colors.primary}
+                bg={colors.surfaceAlt}
+              />
+            </View>
+          ))
+        )}
+      </Card>
 
       {/* P3: Class list with Present / Absent / Not marked yet / Coming */}
       <Text style={[styles.sectionHeader, { color: colors.text }]}>
@@ -193,7 +209,7 @@ export default function ProgressScreen() {
                 </Text>
                 <Text style={[styles.meta, { color: colors.textMuted }]}>
                   {formatTime12h(ses.start_time)} – {formatTime12h(ses.end_time)} ·{' '}
-                  {ses.is_online ? 'Online' : 'In person'}
+                  {ses.is_online ? strings.progress.online : strings.progress.inPerson}
                 </Text>
               </View>
               <IconBadge icon={badge.icon} label={badge.label} color={badge.fg} bg={badge.bg} />

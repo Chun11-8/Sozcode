@@ -1,6 +1,8 @@
 import React from 'react';
 import {
   Pressable,
+  RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -9,7 +11,9 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { radius, spacing, type, type ThemeColors } from '../theme/tokens';
-import type { Notice } from '../types/api';
+import type { ItemType, MaterialItem, Notice } from '../types/api';
+import type { SavedFileRecord } from '../lib/db';
+import { formatDuration } from '../lib/format';
 import { strings } from '../strings';
 
 export function Card({
@@ -182,6 +186,219 @@ export function LoadingPlaceholders({ colors }: { colors: ThemeColors }) {
   );
 }
 
+export function Screen({
+  colors,
+  refreshing,
+  onRefresh,
+  children,
+}: {
+  colors: ThemeColors;
+  refreshing?: boolean;
+  onRefresh?: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <ScrollView
+      contentContainerStyle={[styles.screenContainer, { backgroundColor: colors.background }]}
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} />
+        ) : undefined
+      }
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
+export const StatusBadge = IconBadge;
+
+export function OfflineBanner({ colors }: { colors: ThemeColors }) {
+  return (
+    <View style={[styles.offlineBar, { backgroundColor: colors.warningBg, borderColor: colors.warning }]}>
+      <Ionicons name="cloud-offline" size={18} color={colors.warning} />
+      <Text style={[styles.offlineText, { color: colors.warning }]}>
+        {strings.common.offlineSaved}
+      </Text>
+    </View>
+  );
+}
+
+export function EmptyState({
+  icon = 'school-outline',
+  message,
+  colors,
+  actionLabel,
+  onAction,
+}: {
+  icon?: keyof typeof Ionicons.glyphMap;
+  message: string;
+  colors: ThemeColors;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <Card colors={colors}>
+      <Ionicons name={icon} size={32} color={colors.textMuted} />
+      <Text style={[styles.bodyText, { color: colors.text }]}>{message}</Text>
+      {actionLabel && onAction ? (
+        <PrimaryButton label={actionLabel} onPress={onAction} colors={colors} />
+      ) : null}
+    </Card>
+  );
+}
+
+export function ErrorState({
+  message = strings.common.somethingWrong,
+  colors,
+  onRetry,
+}: {
+  message?: string;
+  colors: ThemeColors;
+  onRetry: () => void;
+}) {
+  return (
+    <Card colors={colors} style={{ backgroundColor: colors.alertBg, borderColor: colors.alert }}>
+      <Ionicons name="alert-circle" size={32} color={colors.alert} />
+      <Text style={[styles.bodyText, { color: colors.text }]}>{message}</Text>
+      <PrimaryButton label={strings.common.tryAgain} onPress={onRetry} colors={colors} />
+    </Card>
+  );
+}
+
+function materialTypeIcon(itemType: ItemType): keyof typeof Ionicons.glyphMap {
+  switch (itemType) {
+    case 'file':
+      return 'document-text';
+    case 'video':
+      return 'videocam';
+    case 'youtube':
+      return 'logo-youtube';
+    case 'link':
+      return 'globe';
+    default:
+      return 'reader';
+  }
+}
+
+export function MaterialRow({
+  item,
+  saved,
+  closedOffline,
+  colors,
+  onPress,
+}: {
+  item: MaterialItem;
+  saved?: SavedFileRecord;
+  closedOffline: boolean;
+  colors: ThemeColors;
+  onPress: () => void;
+}) {
+  const sizeLabel = item.is_size_estimate
+    ? strings.common.aboutMb(item.estimated_mb)
+    : item.size_bytes > 0
+      ? strings.common.exactMb(item.estimated_mb)
+      : '';
+  const durLabel = formatDuration(item.duration_seconds);
+  const metaParts = [sizeLabel, durLabel].filter(Boolean).join(' · ');
+
+  const stateBadge =
+    item.state === 'Done'
+      ? { icon: 'checkmark-circle' as const, label: strings.course.stateDone, fg: colors.success, bg: colors.successBg }
+      : item.state === 'Started'
+        ? {
+            icon: 'time' as const,
+            label:
+              item.percent_watched > 0
+                ? strings.course.watchedPercent(item.percent_watched)
+                : strings.course.stateStarted,
+            fg: colors.info,
+            bg: colors.infoBg,
+          }
+        : { icon: 'ellipse-outline' as const, label: strings.course.stateNew, fg: colors.textMuted, bg: colors.surfaceAlt };
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.title}, ${stateBadge.label}`}
+    >
+      <Card colors={colors}>
+        <View style={styles.materialRowTop}>
+          <Ionicons name={materialTypeIcon(item.item_type)} size={24} color={colors.primary} />
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={[styles.materialTitle, { color: colors.text }]}>{item.title}</Text>
+            {metaParts ? (
+              <Text style={[styles.metaText, { color: colors.textMuted }]}>{metaParts}</Text>
+            ) : null}
+          </View>
+        </View>
+
+        <View style={styles.badgeRow}>
+          <StatusBadge
+            icon={stateBadge.icon}
+            label={stateBadge.label}
+            color={stateBadge.fg}
+            bg={stateBadge.bg}
+          />
+          {closedOffline ? (
+            <StatusBadge
+              icon="lock-closed"
+              label={strings.course.closedOffline}
+              color={colors.alert}
+              bg={colors.alertBg}
+            />
+          ) : null}
+          {item.needs_internet ? (
+            <StatusBadge
+              icon="wifi"
+              label={strings.common.needsInternet}
+              color={colors.warning}
+              bg={colors.warningBg}
+            />
+          ) : null}
+          {saved?.status === 'saved' ? (
+            <StatusBadge
+              icon="checkmark-done"
+              label={strings.common.saved}
+              color={colors.primary}
+              bg={colors.primarySoft}
+            />
+          ) : saved?.status === 'waiting_wifi' ? (
+            <StatusBadge
+              icon="hourglass"
+              label={strings.course.waitingWifi}
+              color={colors.warning}
+              bg={colors.warningBg}
+            />
+          ) : saved?.status === 'saving' ? (
+            <StatusBadge
+              icon="cloud-download"
+              label={strings.course.savingPercent(Math.round(saved.progress * 100))}
+              color={colors.info}
+              bg={colors.infoBg}
+            />
+          ) : saved?.status === 'failed' ? (
+            <StatusBadge
+              icon="alert-circle"
+              label={`${strings.course.failed} (${strings.common.tryAgain})`}
+              color={colors.alert}
+              bg={colors.alertBg}
+            />
+          ) : item.downloadable ? (
+            <StatusBadge
+              icon="cloud-outline"
+              label={strings.course.notSaved}
+              color={colors.textMuted}
+              bg={colors.surfaceAlt}
+            />
+          ) : null}
+        </View>
+      </Card>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   card: {
     borderRadius: radius.lg,
@@ -244,5 +461,41 @@ const styles = StyleSheet.create({
     height: 72,
     borderRadius: radius.lg,
     borderWidth: 1,
+  },
+  screenContainer: {
+    flexGrow: 1,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  offlineBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.sm,
+    borderWidth: 1,
+    borderRadius: 10,
+  },
+  offlineText: {
+    fontSize: type.body,
+    fontWeight: '600',
+    flex: 1,
+  },
+  materialRowTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  materialTitle: {
+    fontSize: type.body,
+    fontWeight: '700',
+  },
+  metaText: {
+    fontSize: 14,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    marginTop: 4,
   },
 });

@@ -67,6 +67,19 @@ export function singaporeMonthKey(date: Date = new Date()): string {
   return `${year}-${month}`;
 }
 
+export function formatMonthLabel(monthKey: string): string {
+  const [yStr, mStr] = monthKey.split('-');
+  const y = Number(yStr);
+  const m = Number(mStr);
+  if (!Number.isFinite(y) || !Number.isFinite(m) || m < 1 || m > 12) return monthKey;
+  const dt = new Date(Date.UTC(y, m - 1, 15));
+  return new Intl.DateTimeFormat('en-SG', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Asia/Singapore',
+  }).format(dt);
+}
+
 /**
  * O6: Check if a material is past its closing date using the last known server date.
  */

@@ -40,6 +40,7 @@ const envSchema = z.object({
   STORAGE_DIR: z.string().default('./storage'),
   PUBLIC_API_BASE_URL: z.string().url().default('http://localhost:3000'),
   CORS_ORIGIN: z.string().default('*'),
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   NODE_ENV: z.string().default('development'),
 });
 

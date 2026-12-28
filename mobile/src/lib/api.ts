@@ -2,6 +2,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { isWifiUnmetered } from './format';
 import { logUsage } from './db';
 import { loadSession, saveSession, clearSession, type StoredSession } from './secureStorage';
+import { strings } from '../strings';
 import type {
   AbsenceReason,
   CourseRun,
@@ -37,6 +38,30 @@ export function setOnSessionExpired(cb: () => void): void {
   onSessionExpired = cb;
 }
 
+const DEFAULT_TIMEOUT_MS = 15_000;
+const LOGOUT_TIMEOUT_MS = 3_000;
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = DEFAULT_TIMEOUT_MS
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function utf8ByteLength(text: string): number {
+  if (typeof TextEncoder !== 'undefined') {
+    return new TextEncoder().encode(text).length;
+  }
+  return text.length;
+}
+
 async function trackAppDataBytes(userId: string | undefined, byteLength: number): Promise<void> {
   if (!userId || byteLength <= 0) return;
   try {
@@ -52,7 +77,7 @@ async function refreshTokens(): Promise<StoredSession | null> {
   const existing = currentSession ?? (await loadSession());
   if (!existing) return null;
 
-  const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+  const res = await fetchWithTimeout(`${API_BASE_URL}/auth/refresh`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ refresh_token: existing.refreshToken }),
@@ -87,11 +112,11 @@ async function authedFetch<T>(
 ): Promise<T> {
   const session = currentSession ?? (await loadSession());
   if (!session) {
-    throw new ApiError(401, 'Please sign in again.');
+    throw new ApiError(401, strings.common.signInAgain);
   }
   currentSession = session;
 
-  const res = await fetch(`${API_BASE_URL}${path}`, {
+  const res = await fetchWithTimeout(`${API_BASE_URL}${path}`, {
     method: options.method ?? 'GET',
     headers: {
       Authorization: `Bearer ${session.accessToken}`,
@@ -105,30 +130,35 @@ async function authedFetch<T>(
     if (refreshed) {
       return authedFetch<T>(path, options, false);
     }
-    throw new ApiError(401, 'Please sign in again.');
+    throw new ApiError(401, strings.common.signInAgain);
   }
 
   const rawText = await res.text();
-  void trackAppDataBytes(session.user.id, rawText.length);
+  void trackAppDataBytes(session.user.id, utf8ByteLength(rawText));
 
   let json: Record<string, unknown> = {};
+  let invalidJson = false;
   try {
     json = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
   } catch {
+    invalidJson = true;
     json = {};
   }
 
   if (!res.ok) {
     throw new ApiError(
       res.status,
-      typeof json.error === 'string' ? json.error : 'Something went wrong.'
+      typeof json.error === 'string' ? json.error : strings.common.somethingWrong
     );
+  }
+  if (invalidJson) {
+    throw new ApiError(502, strings.common.somethingWrong);
   }
   return json as T;
 }
 
 export async function apiLogin(email: string, password: string): Promise<StoredSession> {
-  const res = await fetch(`${API_BASE_URL}/auth/login`, {
+  const res = await fetchWithTimeout(`${API_BASE_URL}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
@@ -142,7 +172,7 @@ export async function apiLogin(email: string, password: string): Promise<StoredS
   if (!res.ok || !json.access_token || !json.refresh_token || !json.user) {
     throw new ApiError(
       res.status,
-      json.error ?? 'Email or password is not correct. Ask the school for help.'
+      json.error ?? strings.login.invalid
     );
   }
   const session: StoredSession = {
@@ -158,13 +188,17 @@ export async function apiLogin(email: string, password: string): Promise<StoredS
 export async function apiLogout(refreshToken: string | undefined): Promise<void> {
   if (!refreshToken) return;
   try {
-    await fetch(`${API_BASE_URL}/auth/logout`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: refreshToken }),
-    });
+    await fetchWithTimeout(
+      `${API_BASE_URL}/auth/logout`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      },
+      LOGOUT_TIMEOUT_MS
+    );
   } catch {
-    // Allow sign-out even when offline.
+    // Allow sign-out even when offline or slow.
   }
 }
 

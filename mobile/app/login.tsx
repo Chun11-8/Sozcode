@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -20,6 +21,7 @@ export default function LoginScreen() {
   const { signIn, colors } = useApp();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -86,15 +88,34 @@ export default function LoginScreen() {
             </View>
 
             <View style={{ gap: 6 }}>
-              <Text style={[styles.label, { color: colors.text }]}>
-                {strings.login.passwordLabel}
-              </Text>
+              <View style={styles.passwordHeader}>
+                <Text style={[styles.label, { color: colors.text }]}>
+                  {strings.login.passwordLabel}
+                </Text>
+                <Pressable
+                  onPress={() => setShowPassword((prev) => !prev)}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    showPassword ? strings.common.hidePassword : strings.common.showPassword
+                  }
+                  style={styles.showPasswordBtn}
+                >
+                  <Ionicons
+                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                    size={18}
+                    color={colors.primary}
+                  />
+                  <Text style={[styles.showPasswordText, { color: colors.primary }]}>
+                    {showPassword ? strings.common.hidePassword : strings.common.showPassword}
+                  </Text>
+                </Pressable>
+              </View>
               <TextInput
                 value={password}
                 onChangeText={setPassword}
                 placeholder={strings.login.passwordPlaceholder}
                 placeholderTextColor={colors.textMuted}
-                secureTextEntry
+                secureTextEntry={!showPassword}
                 autoComplete="password"
                 accessibilityLabel={strings.login.passwordLabel}
                 style={[
@@ -160,6 +181,22 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: type.body,
+    fontWeight: '600',
+  },
+  passwordHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  showPasswordBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: type.minTouch,
+    paddingHorizontal: spacing.xs,
+  },
+  showPasswordText: {
+    fontSize: 14,
     fontWeight: '600',
   },
   input: {

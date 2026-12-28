@@ -198,7 +198,7 @@ export default function DownloadsScreen() {
                 <Pressable
                   onPress={() => router.push(`/material/${rec.item_id}`)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Open ${rec.title}`}
+                  accessibilityLabel={strings.common.openItemLabel(rec.title)}
                   style={styles.rowBetween}
                 >
                   <View style={{ flex: 1, gap: 4 }}>

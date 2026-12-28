@@ -4,13 +4,22 @@ import { useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../../src/context/AppContext';
-import { Card, LoadingPlaceholders, NoticeBanner, PrimaryButton } from '../../src/components/ui';
+import {
+  Card,
+  EmptyState,
+  ErrorState,
+  LoadingPlaceholders,
+  NoticeBanner,
+  OfflineBanner,
+  PrimaryButton,
+  ProgressBar,
+} from '../../src/components/ui';
 import { formatLastUpdated, formatShortDate, formatTime12h } from '../../src/lib/format';
 import { spacing, type } from '../../src/theme/tokens';
 import { strings } from '../../src/strings';
 
 export default function HomeScreen() {
-  const { home, runs, booting, isOffline, lastUpdated, colors, refreshAll } = useApp();
+  const { home, runs, booting, isOffline, loadError, lastUpdated, colors, refreshAll } = useApp();
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -36,17 +45,23 @@ export default function HomeScreen() {
     );
   }
 
+  // Error with no saved data yet (H4).
+  if (loadError && !home) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <ErrorState message={loadError} colors={colors} onRetry={onRefresh} />
+      </View>
+    );
+  }
+
   // Empty state: Ravi (Withdrawal) or no active course.
-  if (!isOffline && runs.length === 0) {
+  if (!isOffline && !loadError && runs.length === 0) {
     return (
       <ScrollView
         contentContainerStyle={[styles.container, { backgroundColor: colors.background }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        <Card colors={colors}>
-          <Ionicons name="school-outline" size={32} color={colors.textMuted} />
-          <Text style={[styles.body, { color: colors.text }]}>{strings.common.noCourse}</Text>
-        </Card>
+        <EmptyState message={strings.common.noCourse} colors={colors} />
       </ScrollView>
     );
   }
@@ -55,13 +70,13 @@ export default function HomeScreen() {
   if (isOffline && !home) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <Card colors={colors}>
-          <Ionicons name="cloud-offline" size={32} color={colors.warning} />
-          <Text style={[styles.body, { color: colors.text }]}>
-            {strings.common.offlineNoSaved}
-          </Text>
-          <PrimaryButton label={strings.common.tryAgain} onPress={onRefresh} colors={colors} />
-        </Card>
+        <EmptyState
+          icon="cloud-offline"
+          message={strings.common.offlineNoSaved}
+          colors={colors}
+          actionLabel={strings.common.tryAgain}
+          onAction={onRefresh}
+        />
       </View>
     );
   }
@@ -89,14 +104,8 @@ export default function HomeScreen() {
       contentContainerStyle={[styles.container, { backgroundColor: colors.background }]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
-      {isOffline ? (
-        <View style={[styles.offlineBar, { backgroundColor: colors.warningBg, borderColor: colors.warning }]}>
-          <Ionicons name="cloud-offline" size={18} color={colors.warning} />
-          <Text style={[styles.offlineText, { color: colors.warning }]}>
-            {strings.common.offlineSaved}
-          </Text>
-        </View>
-      ) : null}
+      {isOffline ? <OfflineBanner colors={colors} /> : null}
+      {loadError ? <ErrorState message={loadError} colors={colors} onRetry={onRefresh} /> : null}
 
       {lastUpdated ? (
         <Text style={[styles.meta, { color: colors.textMuted }]}>
@@ -113,24 +122,7 @@ export default function HomeScreen() {
         <Text style={[styles.courseTitle, { color: colors.text }]}>{home.run.course_name}</Text>
       ) : null}
 
-      {/* Stay On Track Card (S1-S4, S6, S8) */}
-      <Card colors={colors} style={{ backgroundColor: sotStyle.bg, borderColor: sotStyle.fg }}>
-        <View style={styles.row}>
-          <Ionicons name={sotStyle.icon} size={24} color={sotStyle.fg} />
-          <Text style={[styles.cardTitle, { color: sotStyle.fg, flex: 1 }]}>{sot.headline}</Text>
-        </View>
-        <Text style={[styles.body, { color: colors.text }]}>{sot.detail}</Text>
-        <Text style={[styles.meta, { color: colors.textMuted }]}>{sot.disclaimer}</Text>
-        {firstCatchUp ? (
-          <PrimaryButton
-            label={strings.home.catchUp}
-            colors={colors}
-            onPress={() => router.push(`/catchup/${firstCatchUp.session_id}`)}
-          />
-        ) : null}
-      </Card>
-
-      {/* Next Class Card (S5, SEC8) */}
+      {/* Next Class Card (S5, SEC8) — placed before Attendance per Part B brief */}
       <Card colors={colors}>
         <Text style={[styles.label, { color: colors.textMuted }]}>{strings.home.nextClass}</Text>
         {home.next_class ? (
@@ -140,7 +132,7 @@ export default function HomeScreen() {
               {formatTime12h(home.next_class.start_time)}
             </Text>
             <Text style={[styles.body, { color: colors.text }]}>
-              {home.next_class.is_online ? 'Online' : home.run?.venue ?? ''}
+              {home.next_class.is_online ? strings.home.online : home.run?.venue ?? ''}
             </Text>
             {home.next_class.is_online && home.next_class.online_meeting_details ? (
               <View style={{ gap: 4 }}>
@@ -170,6 +162,23 @@ export default function HomeScreen() {
         )}
       </Card>
 
+      {/* Stay On Track Card (S1-S4, S6, S8) */}
+      <Card colors={colors} style={{ backgroundColor: sotStyle.bg, borderColor: sotStyle.fg }}>
+        <View style={styles.row}>
+          <Ionicons name={sotStyle.icon} size={24} color={sotStyle.fg} />
+          <Text style={[styles.cardTitle, { color: sotStyle.fg, flex: 1 }]}>{sot.headline}</Text>
+        </View>
+        <Text style={[styles.body, { color: colors.text }]}>{sot.detail}</Text>
+        <Text style={[styles.meta, { color: colors.textMuted }]}>{sot.disclaimer}</Text>
+        {firstCatchUp ? (
+          <PrimaryButton
+            label={strings.home.catchUp}
+            colors={colors}
+            onPress={() => router.push(`/catchup/${firstCatchUp.session_id}`)}
+          />
+        ) : null}
+      </Card>
+
       {/* Continue Learning Card */}
       {home.continue_item ? (
         <Card colors={colors}>
@@ -186,17 +195,29 @@ export default function HomeScreen() {
         </Card>
       ) : null}
 
-      {/* Summary Counts */}
+      {/* Summary Counts with Progress Bars */}
       <View style={styles.summaryRow}>
         <Card colors={colors} style={{ flex: 1 }}>
           <Text style={[styles.body, { color: colors.text, fontWeight: '700' }]}>
             {strings.home.materialsSummary(home.summary.materials_done, home.summary.materials_total)}
           </Text>
+          <ProgressBar
+            value={home.summary.materials_done}
+            max={home.summary.materials_total}
+            color={colors.primary}
+            bg={colors.surfaceAlt}
+          />
         </Card>
         <Card colors={colors} style={{ flex: 1 }}>
           <Text style={[styles.body, { color: colors.text, fontWeight: '700' }]}>
             {strings.home.classesSummary(home.summary.classes_attended, home.summary.classes_marked)}
           </Text>
+          <ProgressBar
+            value={home.summary.classes_attended}
+            max={home.summary.classes_marked}
+            color={colors.success}
+            bg={colors.surfaceAlt}
+          />
         </Card>
       </View>
     </ScrollView>

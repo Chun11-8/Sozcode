@@ -294,5 +294,9 @@ export async function wipeLearnerData(userId: string): Promise<void> {
     await db.runAsync('DELETE FROM saved_files WHERE user_id = ?', [userId]);
     await db.runAsync('DELETE FROM usage_log WHERE user_id = ?', [userId]);
     await db.runAsync('DELETE FROM pdf_pages WHERE user_id = ?', [userId]);
+    await db.runAsync('DELETE FROM prefs WHERE key = ? OR key LIKE ?', [
+      `active_run:${userId}`,
+      `download_resume:${userId}:%`,
+    ]);
   });
 }

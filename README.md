@@ -40,11 +40,13 @@ Edit `.env` and replace every `CHANGE_ME` value:
 - `DATABASE_URL` — must use the `n2hub_api` role with the same password
 - `SEED_DEFAULT_PASSWORD` — password (8+ chars) assigned to the three demo logins when seeding
 - `ACCESS_TOKEN_SECRET` & `FILE_URL_SECRET` — generate random secrets with `openssl rand -hex 32`
-- `EXPO_PUBLIC_API_BASE_URL` — API URL reachable from the phone/emulator (`http://10.0.2.2:3000` for Android emulator, or your PC's LAN IP for a physical phone)
+- `EXPO_PUBLIC_API_BASE_URL` — API URL reachable from the phone/emulator (`http://10.0.2.2:3000` for Android emulator, or your PC's LAN IP for a physical phone). Also copy `EXPO_PUBLIC_API_BASE_URL` into `mobile/.env` so Expo picks it up when running inside `mobile/`.
 
 > **Never commit `.env` or put database URLs/secrets in the mobile app.**
 
 ### 3. Create & Reset the Database (One Command)
+> **Windows note:** `npm run db:reset` runs `db/reset.sh`, which requires Git Bash and `psql` on `PATH` (or run the SQL files in order via pgAdmin). Before running `npm run test:db`, make sure `cd server && npm install` has been run so `pg` is installed.
+
 Create the empty database once:
 ```bash
 createdb n2hub
@@ -56,7 +58,7 @@ npm run db:reset
 `db/reset.sh` runs in order:
 1. Drops and recreates the `public` schema
 2. Runs `db/setup.sql` *(never edited)*
-3. Runs `db/migrations/001_tables.sql`, `002_functions.sql`, `003_roles_and_rls.sql`
+3. Runs `db/migrations/001_tables.sql`, `002_functions.sql`, `003_roles_and_rls.sql`, `004_require_video_complete_percent.sql`
 4. Sets the password for `n2hub_api` from `.env`
 5. Runs `db/seed/001_settings.sql` and `002_demo_data.sql`
 6. Runs `db/seed/seed_accounts.mjs` to create the 3 argon2id-hashed logins
@@ -78,8 +80,6 @@ npm install
 npx expo run:android
 ```
 *(Expo Go cannot run `react-native-pdf` or custom native modules; use an Expo development build.)*
-
-For **mobile/** env config, copy `EXPO_PUBLIC_API_BASE_URL` into `mobile/.env` if running Expo outside root.
 
 ---
 

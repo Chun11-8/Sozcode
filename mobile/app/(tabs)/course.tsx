@@ -1,31 +1,22 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../../src/context/AppContext';
-import { Card, IconBadge, LoadingPlaceholders, PrimaryButton } from '../../src/components/ui';
-import { formatDuration, isPastClosingDate } from '../../src/lib/format';
+import {
+  Card,
+  EmptyState,
+  ErrorState,
+  LoadingPlaceholders,
+  MaterialRow,
+} from '../../src/components/ui';
+import { isPastClosingDate } from '../../src/lib/format';
 import { spacing, type } from '../../src/theme/tokens';
 import { strings } from '../../src/strings';
-import type { ItemType, MaterialItem } from '../../src/types/api';
-
-function iconForType(itemType: ItemType): keyof typeof Ionicons.glyphMap {
-  switch (itemType) {
-    case 'file':
-      return 'document-text';
-    case 'video':
-      return 'videocam';
-    case 'youtube':
-      return 'logo-youtube';
-    case 'link':
-      return 'globe';
-    default:
-      return 'reader';
-  }
-}
+import type { MaterialItem } from '../../src/types/api';
 
 export default function CourseScreen() {
-  const { materialsData, savedFiles, isOffline, runs, colors, refreshAll } = useApp();
+  const { materialsData, savedFiles, isOffline, loadError, runs, colors, refreshAll } = useApp();
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -51,13 +42,19 @@ export default function CourseScreen() {
     return Array.from(grouped.entries()).sort((a, b) => a[1].order - b[1].order);
   }, [materialsData]);
 
+  if (loadError && !materialsData) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <ErrorState message={loadError} colors={colors} onRetry={onRefresh} />
+      </View>
+    );
+  }
+
   if (!materialsData && !isOffline) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         {runs.length === 0 ? (
-          <Card colors={colors}>
-            <Text style={[styles.body, { color: colors.text }]}>{strings.common.noCourse}</Text>
-          </Card>
+          <EmptyState message={strings.common.noCourse} colors={colors} />
         ) : (
           <LoadingPlaceholders colors={colors} />
         )}
@@ -68,12 +65,13 @@ export default function CourseScreen() {
   if (!materialsData && isOffline) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <Card colors={colors}>
-          <Text style={[styles.body, { color: colors.text }]}>
-            {strings.common.offlineNoSaved}
-          </Text>
-          <PrimaryButton label={strings.common.tryAgain} onPress={onRefresh} colors={colors} />
-        </Card>
+        <EmptyState
+          icon="cloud-offline"
+          message={strings.common.offlineNoSaved}
+          colors={colors}
+          actionLabel={strings.common.tryAgain}
+          onAction={onRefresh}
+        />
       </View>
     );
   }
@@ -90,13 +88,6 @@ export default function CourseScreen() {
             const saved = savedById.get(item.id);
             const closedOffline =
               isOffline && isPastClosingDate(item.available_until, materialsData?.server_today);
-            const sizeLabel = item.is_size_estimate
-              ? strings.common.aboutMb(item.estimated_mb)
-              : item.size_bytes > 0
-                ? strings.common.exactMb(item.estimated_mb)
-                : '';
-            const durLabel = formatDuration(item.duration_seconds);
-            const metaParts = [sizeLabel, durLabel].filter(Boolean).join(' · ');
 
             // M3: Text items show directly on the page (never counted).
             if (item.item_type === 'text') {
@@ -112,89 +103,15 @@ export default function CourseScreen() {
               );
             }
 
-            const stateBadge =
-              item.state === 'Done'
-                ? { icon: 'checkmark-circle' as const, label: strings.course.stateDone, fg: colors.success, bg: colors.successBg }
-                : item.state === 'Started'
-                  ? {
-                      icon: 'time' as const,
-                      label:
-                        item.percent_watched > 0
-                          ? strings.course.watchedPercent(item.percent_watched)
-                          : strings.course.stateStarted,
-                      fg: colors.info,
-                      bg: colors.infoBg,
-                    }
-                  : { icon: 'ellipse-outline' as const, label: strings.course.stateNew, fg: colors.textMuted, bg: colors.surfaceAlt };
-
             return (
-              <Pressable
+              <MaterialRow
                 key={item.id}
+                item={item}
+                saved={saved}
+                closedOffline={closedOffline}
+                colors={colors}
                 onPress={() => router.push(`/material/${item.id}`)}
-                accessibilityRole="button"
-                accessibilityLabel={`${item.title}, ${stateBadge.label}`}
-              >
-                <Card colors={colors}>
-                  <View style={styles.row}>
-                    <Ionicons name={iconForType(item.item_type)} size={24} color={colors.primary} />
-                    <View style={{ flex: 1, gap: 4 }}>
-                      <Text style={[styles.itemTitle, { color: colors.text }]}>{item.title}</Text>
-                      {metaParts ? (
-                        <Text style={[styles.meta, { color: colors.textMuted }]}>{metaParts}</Text>
-                      ) : null}
-                    </View>
-                  </View>
-
-                  <View style={styles.badgeRow}>
-                    <IconBadge
-                      icon={stateBadge.icon}
-                      label={stateBadge.label}
-                      color={stateBadge.fg}
-                      bg={stateBadge.bg}
-                    />
-                    {closedOffline ? (
-                      <IconBadge
-                        icon="lock-closed"
-                        label={strings.course.closedOffline}
-                        color={colors.alert}
-                        bg={colors.alertBg}
-                      />
-                    ) : null}
-                    {item.needs_internet ? (
-                      <IconBadge
-                        icon="wifi"
-                        label={strings.common.needsInternet}
-                        color={colors.warning}
-                        bg={colors.warningBg}
-                      />
-                    ) : null}
-                    {saved?.status === 'saved' ? (
-                      <IconBadge
-                        icon="checkmark-done"
-                        label={strings.common.saved}
-                        color={colors.primary}
-                        bg={colors.primarySoft}
-                      />
-                    ) : null}
-                    {saved?.status === 'waiting_wifi' ? (
-                      <IconBadge
-                        icon="hourglass"
-                        label={strings.course.waitingWifi}
-                        color={colors.warning}
-                        bg={colors.warningBg}
-                      />
-                    ) : null}
-                    {saved?.status === 'saving' ? (
-                      <IconBadge
-                        icon="cloud-download"
-                        label={strings.course.savingPercent(Math.round(saved.progress * 100))}
-                        color={colors.info}
-                        bg={colors.infoBg}
-                      />
-                    ) : null}
-                  </View>
-                </Card>
-              </Pressable>
+              />
             );
           })}
         </View>

@@ -3,9 +3,9 @@ import { Alert, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } fro
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../../src/context/AppContext';
 import { listUsageForMonth } from '../../src/lib/db';
-import { formatBytesAsMb, singaporeMonthKey } from '../../src/lib/format';
+import { formatBytesAsMb, formatMonthLabel, singaporeMonthKey } from '../../src/lib/format';
 import { summarizeMonthlyUsage, type MonthlyMeterSummary } from '../../src/lib/meter';
-import { Card, PrimaryButton } from '../../src/components/ui';
+import { Card, PrimaryButton, ProgressBar } from '../../src/components/ui';
 import { spacing, type } from '../../src/theme/tokens';
 import { strings } from '../../src/strings';
 
@@ -70,26 +70,26 @@ export default function MeScreen() {
         <Text style={[styles.cardTitle, { color: colors.text }]}>{strings.me.dataTitle}</Text>
         <Text style={[styles.meta, { color: colors.textMuted }]}>{strings.me.dataDisclaimer}</Text>
         <Text style={[styles.meta, { color: colors.textMuted }]}>
-          {strings.me.dataTimezone} ({meter.month_key})
+          {strings.me.dataTimezone} ({formatMonthLabel(meter.month_key)})
         </Text>
 
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
         <Text style={[styles.groupTitle, { color: colors.warning }]}>
           {strings.me.mobileData}: {fmt(meter.mobile_total)}
         </Text>
-        <MeterRow label={strings.me.catVideos} value={fmt(meter.mobile.video)} color={colors.text} muted={colors.textMuted} />
-        <MeterRow label={strings.me.catFiles} value={fmt(meter.mobile.file)} color={colors.text} muted={colors.textMuted} />
-        <MeterRow label={strings.me.catYoutube} value={fmt(meter.mobile.youtube)} color={colors.text} muted={colors.textMuted} />
-        <MeterRow label={strings.me.catAppData} value={fmt(meter.mobile.app_data)} color={colors.text} muted={colors.textMuted} />
+        <MeterRow label={strings.me.catVideos} value={fmt(meter.mobile.video)} bytes={meter.mobile.video} total={meter.mobile_total} barColor={colors.warning} trackColor={colors.surfaceAlt} color={colors.text} muted={colors.textMuted} />
+        <MeterRow label={strings.me.catFiles} value={fmt(meter.mobile.file)} bytes={meter.mobile.file} total={meter.mobile_total} barColor={colors.warning} trackColor={colors.surfaceAlt} color={colors.text} muted={colors.textMuted} />
+        <MeterRow label={strings.me.catYoutube} value={fmt(meter.mobile.youtube)} bytes={meter.mobile.youtube} total={meter.mobile_total} barColor={colors.warning} trackColor={colors.surfaceAlt} color={colors.text} muted={colors.textMuted} />
+        <MeterRow label={strings.me.catAppData} value={fmt(meter.mobile.app_data)} bytes={meter.mobile.app_data} total={meter.mobile_total} barColor={colors.warning} trackColor={colors.surfaceAlt} color={colors.text} muted={colors.textMuted} />
 
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
         <Text style={[styles.groupTitle, { color: colors.primary }]}>
           {strings.me.wifiData}: {fmt(meter.wifi_total)}
         </Text>
-        <MeterRow label={strings.me.catVideos} value={fmt(meter.wifi.video)} color={colors.text} muted={colors.textMuted} />
-        <MeterRow label={strings.me.catFiles} value={fmt(meter.wifi.file)} color={colors.text} muted={colors.textMuted} />
-        <MeterRow label={strings.me.catYoutube} value={fmt(meter.wifi.youtube)} color={colors.text} muted={colors.textMuted} />
-        <MeterRow label={strings.me.catAppData} value={fmt(meter.wifi.app_data)} color={colors.text} muted={colors.textMuted} />
+        <MeterRow label={strings.me.catVideos} value={fmt(meter.wifi.video)} bytes={meter.wifi.video} total={meter.wifi_total} barColor={colors.primary} trackColor={colors.surfaceAlt} color={colors.text} muted={colors.textMuted} />
+        <MeterRow label={strings.me.catFiles} value={fmt(meter.wifi.file)} bytes={meter.wifi.file} total={meter.wifi_total} barColor={colors.primary} trackColor={colors.surfaceAlt} color={colors.text} muted={colors.textMuted} />
+        <MeterRow label={strings.me.catYoutube} value={fmt(meter.wifi.youtube)} bytes={meter.wifi.youtube} total={meter.wifi_total} barColor={colors.primary} trackColor={colors.surfaceAlt} color={colors.text} muted={colors.textMuted} />
+        <MeterRow label={strings.me.catAppData} value={fmt(meter.wifi.app_data)} bytes={meter.wifi.app_data} total={meter.wifi_total} barColor={colors.primary} trackColor={colors.surfaceAlt} color={colors.text} muted={colors.textMuted} />
       </Card>
 
       {/* Light / Dark Mode Switch */}
@@ -121,18 +121,29 @@ export default function MeScreen() {
 function MeterRow({
   label,
   value,
+  bytes,
+  total,
+  barColor,
+  trackColor,
   color,
   muted,
 }: {
   label: string;
   value: string;
+  bytes: number;
+  total: number;
+  barColor: string;
+  trackColor: string;
   color: string;
   muted: string;
 }) {
   return (
-    <View style={styles.rowBetween}>
-      <Text style={[styles.body, { color: muted }]}>{label}</Text>
-      <Text style={[styles.body, { color, fontWeight: '600' }]}>{value}</Text>
+    <View style={{ gap: 4 }}>
+      <View style={styles.rowBetween}>
+        <Text style={[styles.body, { color: muted }]}>{label}</Text>
+        <Text style={[styles.body, { color, fontWeight: '600' }]}>{value}</Text>
+      </View>
+      <ProgressBar value={bytes} max={total} color={barColor} bg={trackColor} />
     </View>
   );
 }

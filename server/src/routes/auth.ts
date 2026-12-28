@@ -7,6 +7,9 @@ import { withAnonAuth } from '../db.js';
 import { createAccessToken, generateRefreshToken, hashRefreshToken } from '../auth.js';
 
 const LOGIN_ERROR_MSG = 'Email or password is not correct. Ask the school for help.';
+// Dummy argon2id hash used when an email does not exist so response timing matches a bad password.
+const DUMMY_PASSWORD_HASH =
+  '$argon2id$v=19$m=65536,t=3,p=4$h0kgehYcKP3jDPa11mGcHQ$WtMTyb9sVtupriI9/Lr0n4PzQd0m0RrbAL+/9TBmnFo';
 
 const loginSchema = z.object({
   email: z.string().email().max(254),
@@ -51,6 +54,7 @@ export function createAuthRouter(): Router {
     });
 
     if (!account) {
+      await argon2.verify(DUMMY_PASSWORD_HASH, password).catch(() => false);
       res.status(401).json({ error: LOGIN_ERROR_MSG });
       return;
     }

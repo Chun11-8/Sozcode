@@ -27,11 +27,10 @@ export default function CoursesScreen() {
           key={run.id}
           onPress={() => void pick(run.id)}
           accessibilityRole="button"
-          accessibilityLabel={`Open ${run.course_name}`}
+          accessibilityLabel={strings.common.openCourseLabel(run.course_name)}
         >
           <Card colors={colors}>
             <Text style={[styles.title, { color: colors.text }]}>{run.course_name}</Text>
-            <Text style={[styles.meta, { color: colors.textMuted }]}>{run.id}</Text>
             <Text style={[styles.meta, { color: colors.textMuted }]}>{run.venue}</Text>
           </Card>
         </Pressable>

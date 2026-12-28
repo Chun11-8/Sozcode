@@ -16,6 +16,7 @@ export interface ThemeColors {
   infoBg: string;
   success: string;
   successBg: string;
+  videoBackdrop: string;
 }
 
 // Section 8 palette with WCAG AA contrast (>= 4.5:1 for body text).
@@ -37,6 +38,7 @@ export const lightColors: ThemeColors = {
   infoBg: '#E6F2F8',
   success: '#146C43',
   successBg: '#E6F4EC',
+  videoBackdrop: '#000000',
 };
 
 // Tested dark-mode equivalents keeping WCAG AA contrast.
@@ -58,6 +60,7 @@ export const darkColors: ThemeColors = {
   infoBg: '#122C38',
   success: '#7AD1A1',
   successBg: '#123322',
+  videoBackdrop: '#000000',
 };
 
 // 8 dp spacing grid & 48 dp minimum touch targets.

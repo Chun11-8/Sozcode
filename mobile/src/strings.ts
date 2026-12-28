@@ -36,6 +36,12 @@ export const strings = {
     fileCannotOpen: 'This file cannot open. Tell your school.',
     sentLater: 'Saved on this phone. It will send when online.',
     refusedItem: 'Access ended for an older update. It was removed.',
+    signInAgain: 'Please sign in again.',
+    next: 'Next',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
+    openItemLabel: (title: string) => `Open ${title}`,
+    openCourseLabel: (name: string) => `Open ${name}`,
   },
   login: {
     title: 'Sign in',
@@ -67,6 +73,7 @@ export const strings = {
     noticeAlert: 'Alert',
     noticeWarning: 'Warning',
     noticeInfo: 'Info',
+    online: 'Online',
   },
   course: {
     title: 'Course',
@@ -114,6 +121,9 @@ export const strings = {
     statusComing: 'Coming',
     statusNotMarked: 'Not marked yet',
     catchUpButton: 'Catch up',
+    online: 'Online',
+    inPerson: 'In person',
+    ofCount: (done: number, total: number) => `${done} of ${total}`,
   },
   downloads: {
     title: 'Downloads',

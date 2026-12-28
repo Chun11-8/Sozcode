@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -42,9 +42,23 @@ export default function CatchUpScreen() {
 
   const [reason, setReason] = useState<AbsenceReason>(pack?.absence_note?.reason ?? 'Sick');
   const [note, setNote] = useState<string>(pack?.absence_note?.note ?? '');
+  const [dirty, setDirty] = useState(false);
   const [savingNote, setSavingNote] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [savingPack, setSavingPack] = useState(false);
+
+  useEffect(() => {
+    setDirty(false);
+    setReason(pack?.absence_note?.reason ?? 'Sick');
+    setNote(pack?.absence_note?.note ?? '');
+  }, [pack?.session_id]);
+
+  useEffect(() => {
+    if (!dirty && pack?.absence_note) {
+      setReason(pack.absence_note.reason);
+      setNote(pack.absence_note.note);
+    }
+  }, [dirty, pack?.absence_note?.updated_at, pack?.absence_note]);
 
   if (!pack) {
     return (
@@ -60,7 +74,7 @@ export default function CatchUpScreen() {
 
   const handleSavePack = async () => {
     if (downloadableItems.length === 0) return;
-    const allowMobile = materialsData?.settings.allow_mobile_download ?? true;
+    const allowMobile = materialsData?.settings.allow_mobile_download ?? false;
 
     const runDownloads = async (overrideMobile: boolean) => {
       setSavingPack(true);
@@ -98,6 +112,7 @@ export default function CatchUpScreen() {
     setSavingNote(true);
     try {
       const status = await saveAbsenceNote(pack.session_id, reason, note.trim());
+      setDirty(false);
       setSavedNotice(
         status === 'saved' ? strings.catchUp.savedForSchool : strings.common.sentLater
       );
@@ -188,7 +203,10 @@ export default function CatchUpScreen() {
             return (
               <Pressable
                 key={r}
-                onPress={() => setReason(r)}
+                onPress={() => {
+                  setDirty(true);
+                  setReason(r);
+                }}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: active }}
                 style={[
@@ -214,7 +232,10 @@ export default function CatchUpScreen() {
 
         <TextInput
           value={note}
-          onChangeText={(txt) => setNote(txt.slice(0, 300))}
+          onChangeText={(txt) => {
+            setDirty(true);
+            setNote(txt.slice(0, 300));
+          }}
           placeholder={strings.catchUp.notePlaceholder}
           placeholderTextColor={colors.textMuted}
           multiline
