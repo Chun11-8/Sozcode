@@ -320,9 +320,19 @@ export default function MaterialViewerScreen() {
     void loadPdfPage(user.id, item.id).then(setPdfPage);
   }, [user, item]);
 
+  // F10: Warn before loading remote PDF or streaming video over mobile data.
+  const needsMobileStreamPrompt = Boolean(
+    item &&
+      !saved &&
+      !isOffline &&
+      !isWifi &&
+      !streamApproved &&
+      (item.item_type === 'file' || item.item_type === 'video' || item.item_type === 'youtube')
+  );
+
   // Fetch short-lived signed URL when online and not using local saved file.
   useEffect(() => {
-    if (!item || closedOffline) return;
+    if (!item || closedOffline || needsMobileStreamPrompt) return;
     if (saved) {
       setStreamUrl(saved.local_uri);
       return;
@@ -344,7 +354,7 @@ export default function MaterialViewerScreen() {
     return () => {
       active = false;
     };
-  }, [item, saved, isOffline, activeRunId, closedOffline]);
+  }, [item, saved, isOffline, activeRunId, closedOffline, needsMobileStreamPrompt]);
 
   const handleSaveRanges = useCallback(
     async (ranges: WatchRange[]) => {
@@ -438,13 +448,6 @@ export default function MaterialViewerScreen() {
     );
   }
 
-  const needsMobileStreamPrompt =
-    !saved &&
-    !isOffline &&
-    !isWifi &&
-    !streamApproved &&
-    (item.item_type === 'video' || item.item_type === 'youtube');
-
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{ title: item.title }} />
@@ -485,7 +488,7 @@ export default function MaterialViewerScreen() {
           </Card>
         ) : null}
 
-        {item.item_type === 'file' ? (
+        {item.item_type === 'file' && !needsMobileStreamPrompt ? (
           fileError ? (
             <Card colors={colors}>
               <Text style={[styles.body, { color: colors.text }]}>
@@ -501,6 +504,11 @@ export default function MaterialViewerScreen() {
                 <Pdf
                   source={{ uri: streamUrl, cache: false }}
                   page={pdfPage}
+                  onLoadComplete={() => {
+                    if (!saved && user && item.size_bytes > 0) {
+                      void logUsage(user.id, isWifi ? 'wifi' : 'mobile', 'file', item.size_bytes);
+                    }
+                  }}
                   onPageChanged={(page) => {
                     setPdfPage(page);
                     if (user) void savePdfPage(user.id, item.id, page);
@@ -523,16 +531,22 @@ export default function MaterialViewerScreen() {
           <Card colors={colors} style={{ backgroundColor: colors.warningBg, borderColor: colors.warning }}>
             <Ionicons name="cellular" size={26} color={colors.warning} />
             <Text style={[styles.body, { color: colors.text }]}>
-              {strings.viewer.streamConfirmBody(
+              {(item.item_type === 'file'
+                ? strings.viewer.fileConfirmBody
+                : strings.viewer.streamConfirmBody)(
                 item.is_size_estimate
                   ? strings.common.aboutMb(item.estimated_mb)
                   : strings.common.exactMb(item.estimated_mb)
               )}
             </Text>
             <PrimaryButton
-              label={strings.viewer.streamConfirmPlay}
+              label={
+                item.item_type === 'file'
+                  ? strings.viewer.fileConfirmOpen
+                  : strings.viewer.streamConfirmPlay
+              }
               colors={colors}
-              onPress={confirmMobileStream}
+              onPress={() => setStreamApproved(true)}
             />
           </Card>
         ) : null}

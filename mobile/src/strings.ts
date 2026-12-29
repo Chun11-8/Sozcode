@@ -106,6 +106,8 @@ export const strings = {
     streamConfirmTitle: 'Use mobile data?',
     streamConfirmBody: (mbText: string) => `This video uses ${mbText}. Play?`,
     streamConfirmPlay: 'Play video',
+    fileConfirmBody: (mbText: string) => `This file uses ${mbText}. Open?`,
+    fileConfirmOpen: 'Open file',
     openLink: 'Open website',
     lastPage: (page: number) => `Last page: ${page}`,
     cannotSaveYoutube: 'YouTube videos need internet to play.',
