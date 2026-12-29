@@ -86,13 +86,13 @@ npx expo run:android
 
 ## Test Logins (Created by `db/seed/seed_accounts.mjs`)
 
-All three accounts use `SEED_DEFAULT_PASSWORD` from your local `.env` (or optional per-user overrides `SEED_AUNG_PASSWORD`, `SEED_SUSU_PASSWORD`, `SEED_RAVI_PASSWORD`).
+All three demo accounts use `SEED_DEFAULT_PASSWORD` from your local `.env` (for example `MyDemoLogin123` — **demo-only, local testing only**, or optional per-user overrides `SEED_AUNG_PASSWORD`, `SEED_SUSU_PASSWORD`, `SEED_RAVI_PASSWORD`).
 
-| Learner | Email | Enrolment Status | Scenario |
-|---|---|---|---|
-| Aung Min Thu | `aung.min@example.com` | Ongoing | Read handbook (R2), watched 70% of R3 (420/600 s), present at S1 |
-| Su Su Hlaing | `susu.h@example.com` | Ongoing | Absent at S1 — sees Stay On Track risk + Catch-Up Pack + absence note |
-| Ravi Kumar | `ravi.k@example.com` | Withdrawal | Empty "no active course" screen, blocked from all data and files |
+| Learner | Email | Demo Password | Enrolment Status | Scenario |
+|---|---|---|---|---|
+| Aung Min Thu | `aung.min@example.com` | `SEED_DEFAULT_PASSWORD` (e.g. `MyDemoLogin123`) | Ongoing | Read handbook (R2), watched 70% of R3 (420/600 s), present at S1 |
+| Su Su Hlaing | `susu.h@example.com` | `SEED_DEFAULT_PASSWORD` (e.g. `MyDemoLogin123`) | Ongoing | Absent at S1 — sees Stay On Track risk + Catch-Up Pack + absence note |
+| Ravi Kumar | `ravi.k@example.com` | `SEED_DEFAULT_PASSWORD` (e.g. `MyDemoLogin123`) | Withdrawal | Empty "no active course" screen, blocked from all data and files |
 
 ### Switching the Demo Clock (`demo_now`)
 Connect as your PostgreSQL admin/owner user:
