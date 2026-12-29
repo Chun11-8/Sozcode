@@ -61,6 +61,19 @@ export function createApp() {
 
   // Express 5 catches rejected async handlers automatically and forwards them here.
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const bodyErr = err as { status?: number; statusCode?: number; type?: string } | null;
+    const status = bodyErr?.status ?? bodyErr?.statusCode;
+    if (bodyErr?.type === 'entity.too.large' || status === 413) {
+      res.status(413).json({ error: 'Request is too large.' });
+      return;
+    }
+    if (
+      bodyErr?.type === 'entity.parse.failed' ||
+      (err instanceof SyntaxError && status === 400)
+    ) {
+      res.status(400).json({ error: 'Invalid request.' });
+      return;
+    }
     console.error('Unhandled API error:', err instanceof Error ? err.message : 'Unknown error');
     res.status(500).json({ error: 'Something went wrong.' });
   });

@@ -83,7 +83,15 @@ export async function flushQueue(userId: string): Promise<FlushResult> {
           await api.completeMaterial(item.run_id, item.target_id);
         } else if (item.action_type === 'watch') {
           const parsed = JSON.parse(item.payload) as { ranges: WatchRange[] };
-          await api.recordWatch(item.run_id, item.target_id, parsed.ranges);
+          // E8: Split large range arrays into chunks well under 64 KB and server max(200).
+          const chunkSize = 100;
+          for (let i = 0; i < parsed.ranges.length; i += chunkSize) {
+            await api.recordWatch(
+              item.run_id,
+              item.target_id,
+              parsed.ranges.slice(i, i + chunkSize)
+            );
+          }
         } else if (item.action_type === 'absence_note') {
           const parsed = JSON.parse(item.payload) as { reason: AbsenceReason; note: string };
           await api.saveAbsenceNote(item.target_id, parsed.reason, parsed.note);
@@ -91,8 +99,15 @@ export async function flushQueue(userId: string): Promise<FlushResult> {
         await removeQueuedAction(item.id);
         sent += 1;
       } catch (err) {
-        if (err instanceof ApiError && (err.status === 403 || err.status === 400 || err.status === 404)) {
-          // O5: Access ended or invalid — drop it so the queue never jams.
+        if (
+          err instanceof ApiError &&
+          (err.status === 400 ||
+            err.status === 403 ||
+            err.status === 404 ||
+            err.status === 413 ||
+            err.status === 422)
+        ) {
+          // O5 & E8: Permanent refusal / invalid payload — drop it so the queue never jams.
           await removeQueuedAction(item.id);
           droppedRefused += 1;
         } else {

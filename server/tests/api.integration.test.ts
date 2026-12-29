@@ -216,4 +216,21 @@ describe('API integration tests (requires RUN_INTEGRATION_TESTS=1 and PostgreSQL
       await admin.end();
     }
   });
+
+  it('E8: returns 400 on malformed JSON and 413 on body over 64 KB', async () => {
+    const badJson = await fetch(`${baseUrl}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"email":',
+    });
+    assert.equal(badJson.status, 400);
+
+    const bigBody = JSON.stringify({ email: 'a@example.com', password: 'x'.repeat(70_000) });
+    const tooLarge = await fetch(`${baseUrl}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: bigBody,
+    });
+    assert.equal(tooLarge.status, 413);
+  });
 });
