@@ -191,3 +191,13 @@ describe('Auth refresh coordinator (F4)', () => {
     assert.equal(session, null);
   });
 });
+
+describe('Size formatting (U10)', () => {
+  it('shows "less than 0.1 MB" for sizes under 0.1 MB and never "0 MB"', () => {
+    assert.equal(strings.common.exactMb(0), 'less than 0.1 MB');
+    assert.equal(strings.common.exactMb(0.05), 'less than 0.1 MB');
+    assert.equal(strings.common.aboutMb(0.02), 'less than 0.1 MB');
+    assert.equal(strings.common.exactMb(0.75), '0.75 MB');
+    assert.equal(strings.common.aboutMb(50), 'about 50 MB');
+  });
+});
