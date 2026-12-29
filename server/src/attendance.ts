@@ -61,7 +61,7 @@ export function calculateStayOnTrack(
     canMiss = 0;
     status = 'at_risk';
     headline = 'Talk to the school';
-    detail = `Talk to the school. If you attend all other classes, you will have ${bestPossiblePercent}%. The school rule is ${minAttendancePercent}%.`;
+    detail = `If you attend all other classes, you will have ${bestPossiblePercent}%. The school rule is ${minAttendancePercent}%.`;
   } else {
     if (basis === 'sessions') {
       canMiss = Math.max(0, Math.floor(spare + 1e-9));

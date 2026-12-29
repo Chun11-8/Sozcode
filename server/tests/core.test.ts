@@ -40,7 +40,7 @@ describe('Stay On Track calculator (T3-T6)', () => {
     assert.equal(res.headline, 'Talk to the school');
     assert.equal(
       res.detail,
-      'Talk to the school. If you attend all other classes, you will have 73%. The school rule is 75%.'
+      'If you attend all other classes, you will have 73%. The school rule is 75%.'
     );
   });
 
