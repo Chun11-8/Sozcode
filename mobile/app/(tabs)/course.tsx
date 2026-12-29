@@ -10,8 +10,9 @@ import {
   HeroHeader,
   LoadingPlaceholders,
   MaterialRow,
+  OfflineBanner,
 } from '../../src/components/ui';
-import { isPastClosingDate } from '../../src/lib/format';
+import { formatLastUpdated, isPastClosingDate } from '../../src/lib/format';
 import { radius, spacing, type } from '../../src/theme/tokens';
 import { strings } from '../../src/strings';
 import type { MaterialItem } from '../../src/types/api';
@@ -19,7 +20,7 @@ import type { MaterialItem } from '../../src/types/api';
 type FilterMode = 'all' | 'saved';
 
 export default function CourseScreen() {
-  const { home, materialsData, savedFiles, isOffline, loadError, runs, colors, refreshAll } =
+  const { home, materialsData, savedFiles, isOffline, loadError, lastUpdated, runs, colors, refreshAll } =
     useApp();
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
@@ -113,6 +114,13 @@ export default function CourseScreen() {
       />
 
       <View style={styles.bodyWrap}>
+        {isOffline ? <OfflineBanner colors={colors} /> : null}
+        {lastUpdated ? (
+          <Text style={[styles.meta, { color: colors.textMuted }]}>
+            {strings.common.lastUpdated(formatLastUpdated(lastUpdated))}
+          </Text>
+        ) : null}
+
         {/* U6: At most All and Saved filter chips */}
         <View style={styles.chipRow}>
           {filterChips.map((chip) => {
@@ -213,4 +221,5 @@ const styles = StyleSheet.create({
   sectionHeader: { fontSize: type.title, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   body: { fontSize: type.body, lineHeight: type.bodyLine },
+  meta: { fontSize: 14 },
 });
