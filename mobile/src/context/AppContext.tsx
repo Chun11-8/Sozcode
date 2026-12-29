@@ -7,6 +7,7 @@ import {
   countQueuedActions,
   getPref,
   listSavedFiles,
+  listQueuedActions,
   loadCache,
   resetInterruptedDownloads,
   saveCache,
@@ -55,6 +56,7 @@ interface AppContextValue {
   colors: ThemeColors;
   savedFiles: SavedFileRecord[];
   unsentCount: number;
+  unsentTargetIds: Set<string>;
   newMaterialsNotice: boolean;
   toastMessage: string | null;
   clearToast: () => void;
@@ -98,6 +100,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [darkMode, setDarkModeState] = useState(false);
   const [savedFiles, setSavedFiles] = useState<SavedFileRecord[]>([]);
   const [unsentCount, setUnsentCount] = useState(0);
+  const [unsentTargetIds, setUnsentTargetIds] = useState<Set<string>>(() => new Set());
   const [newMaterialsNotice, setNewMaterialsNotice] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -128,9 +131,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const uid = userRef.current?.id;
     if (!uid) {
       setUnsentCount(0);
+      setUnsentTargetIds(new Set());
       return;
     }
-    setUnsentCount(await countQueuedActions(uid));
+    const items = await listQueuedActions(uid);
+    setUnsentCount(items.length);
+    setUnsentTargetIds(new Set(items.map((i) => i.target_id)));
   }, []);
 
   const resumeWaitingDownloads = useCallback(async () => {
@@ -412,6 +418,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setProgress(null);
     setSavedFiles([]);
     setUnsentCount(0);
+    setUnsentTargetIds(new Set());
     setLastUpdated(null);
     setLoadError(null);
     prevMaterialTotalRef.current = null;
@@ -680,6 +687,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         colors,
         savedFiles,
         unsentCount,
+        unsentTargetIds,
         newMaterialsNotice,
         toastMessage,
         clearToast,

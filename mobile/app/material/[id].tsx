@@ -280,7 +280,7 @@ export default function MaterialViewerScreen() {
     isOffline,
     isWifi,
     wifiOnly,
-    unsentCount,
+    unsentTargetIds,
     colors,
     markMaterialDone,
     sendWatchRanges,
@@ -438,7 +438,7 @@ export default function MaterialViewerScreen() {
       <Stack.Screen options={{ title: item.title }} />
       <ScrollView contentContainerStyle={styles.scroll}>
         <Text style={[styles.title, { color: colors.text }]}>{item.title}</Text>
-        {(waitingToSend || (isOffline && unsentCount > 0)) ? (
+        {(waitingToSend || unsentTargetIds.has(item.id)) ? (
           <IconBadge
             icon="cloud-upload-outline"
             label={strings.viewer.waitingToSend}
