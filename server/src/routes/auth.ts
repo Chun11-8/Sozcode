@@ -23,16 +23,30 @@ const refreshSchema = z.object({
 export function createAuthRouter(): Router {
   const router = Router();
 
-  const authLimiter = rateLimit({
+  const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 20,
+    max: 10,
+    skipSuccessfulRequests: true,
     standardHeaders: true,
     legacyHeaders: false,
-    message: { error: 'Too many tries. Wait a few minutes and try again.' },
+    validate: { ip: false },
+    keyGenerator: (req) => {
+      const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+      return `${req.ip ?? 'unknown'}:${rawEmail}`;
+    },
+    message: { error: 'Too many tries. Wait 15 minutes.' },
+  });
+
+  const refreshLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 120,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many tries. Wait 15 minutes.' },
   });
 
   // POST /auth/login
-  router.post('/login', authLimiter, async (req, res) => {
+  router.post('/login', loginLimiter, async (req, res) => {
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(401).json({ error: LOGIN_ERROR_MSG });
@@ -96,7 +110,7 @@ export function createAuthRouter(): Router {
   });
 
   // POST /auth/refresh (atomic rotation)
-  router.post('/refresh', authLimiter, async (req, res) => {
+  router.post('/refresh', refreshLimiter, async (req, res) => {
     const parsed = refreshSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(401).json({ error: 'Please sign in again.' });

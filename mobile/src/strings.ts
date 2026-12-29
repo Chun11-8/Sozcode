@@ -52,6 +52,7 @@ export const strings = {
     passwordPlaceholder: 'Your password',
     submit: 'Sign in',
     invalid: 'Email or password is not correct. Ask the school for help.',
+    tooManyTries: 'Too many tries. Wait 15 minutes.',
     networkError: 'No internet. Check your connection and try again.',
   },
   courses: {

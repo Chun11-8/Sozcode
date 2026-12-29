@@ -36,6 +36,8 @@ export default function LoginScreen() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         setError(strings.login.invalid);
+      } else if (err instanceof ApiError && err.status === 429) {
+        setError(strings.login.tooManyTries);
       } else {
         setError(strings.login.networkError);
       }

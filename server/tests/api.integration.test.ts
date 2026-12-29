@@ -138,4 +138,24 @@ describe('API integration tests (requires RUN_INTEGRATION_TESTS=1 and PostgreSQL
     });
     assert.equal(afterLogout.status, 401);
   });
+
+  it('F5: 30 correct logins succeed; repeated wrong passwords are blocked per email+IP', async () => {
+    for (let i = 0; i < 30; i += 1) {
+      const okRes = await login(AUNG_EMAIL, DEMO_PASSWORD);
+      assert.equal(okRes.status, 200, `Correct login #${i + 1} must succeed`);
+    }
+
+    const attackerEmail = 'f5.ratelimit@example.com';
+    for (let i = 0; i < 10; i += 1) {
+      const failRes = await login(attackerEmail, 'WrongPass123!');
+      assert.equal(failRes.status, 401);
+    }
+    const blocked = await login(attackerEmail, 'WrongPass123!');
+    assert.equal(blocked.status, 429);
+    assert.equal(blocked.json.error, 'Too many tries. Wait 15 minutes.');
+
+    // Another learner on the same IP is not blocked.
+    const aungAfter = await login(AUNG_EMAIL, DEMO_PASSWORD);
+    assert.equal(aungAfter.status, 200);
+  });
 });
