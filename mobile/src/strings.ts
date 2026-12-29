@@ -177,6 +177,7 @@ export const strings = {
     dataDisclaimer: 'This app only. Numbers are close, not exact.',
     dataTimezone: 'Month follows Singapore time.',
     mobileData: 'Mobile data',
+    mobileDataMonth: 'Mobile data this month',
     wifiData: 'Wi-Fi',
     catVideos: 'Videos',
     catFiles: 'Files',

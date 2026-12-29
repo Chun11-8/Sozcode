@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../../src/context/AppContext';
 import { listUsageForMonth } from '../../src/lib/db';
@@ -13,6 +13,7 @@ export default function MeScreen() {
   const { user, darkMode, setDarkMode, unsentCount, signOut, colors } = useApp();
   const [meter, setMeter] = useState<MonthlyMeterSummary>(() => summarizeMonthlyUsage([]));
   const [refreshing, setRefreshing] = useState(false);
+  const [wifiOpen, setWifiOpen] = useState(false);
 
   const loadMeter = useCallback(async () => {
     if (!user) return;
@@ -76,8 +77,11 @@ export default function MeScreen() {
         </Text>
 
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
-        <Text style={[styles.groupTitle, { color: colors.warning }]}>
-          {strings.me.mobileData}: {fmt(meter.mobile_total)}
+        <Text style={[styles.meta, { color: colors.textMuted, fontWeight: '600' }]}>
+          {strings.me.mobileDataMonth}
+        </Text>
+        <Text style={[styles.bigNumber, { color: colors.warning }]}>
+          {fmt(meter.mobile_total)}
         </Text>
         <MeterRow label={strings.me.catVideos} value={fmt(meter.mobile.video)} bytes={meter.mobile.video} total={meter.mobile_total} barColor={colors.warning} trackColor={colors.surfaceAlt} color={colors.text} muted={colors.textMuted} />
         <MeterRow label={strings.me.catFiles} value={fmt(meter.mobile.file)} bytes={meter.mobile.file} total={meter.mobile_total} barColor={colors.warning} trackColor={colors.surfaceAlt} color={colors.text} muted={colors.textMuted} />
@@ -85,13 +89,29 @@ export default function MeScreen() {
         <MeterRow label={strings.me.catAppData} value={fmt(meter.mobile.app_data)} bytes={meter.mobile.app_data} total={meter.mobile_total} barColor={colors.warning} trackColor={colors.surfaceAlt} color={colors.text} muted={colors.textMuted} />
 
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
-        <Text style={[styles.groupTitle, { color: colors.primary }]}>
-          {strings.me.wifiData}: {fmt(meter.wifi_total)}
-        </Text>
-        <MeterRow label={strings.me.catVideos} value={fmt(meter.wifi.video)} bytes={meter.wifi.video} total={meter.wifi_total} barColor={colors.primary} trackColor={colors.surfaceAlt} color={colors.text} muted={colors.textMuted} />
-        <MeterRow label={strings.me.catFiles} value={fmt(meter.wifi.file)} bytes={meter.wifi.file} total={meter.wifi_total} barColor={colors.primary} trackColor={colors.surfaceAlt} color={colors.text} muted={colors.textMuted} />
-        <MeterRow label={strings.me.catYoutube} value={fmt(meter.wifi.youtube)} bytes={meter.wifi.youtube} total={meter.wifi_total} barColor={colors.primary} trackColor={colors.surfaceAlt} color={colors.text} muted={colors.textMuted} />
-        <MeterRow label={strings.me.catAppData} value={fmt(meter.wifi.app_data)} bytes={meter.wifi.app_data} total={meter.wifi_total} barColor={colors.primary} trackColor={colors.surfaceAlt} color={colors.text} muted={colors.textMuted} />
+        <Pressable
+          onPress={() => setWifiOpen((v) => !v)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: wifiOpen }}
+          style={styles.collapseHeader}
+        >
+          <Text style={[styles.groupTitle, { color: colors.primary }]}>
+            {strings.me.wifiData}: {fmt(meter.wifi_total)}
+          </Text>
+          <Ionicons
+            name={wifiOpen ? 'chevron-up' : 'chevron-down'}
+            size={20}
+            color={colors.primary}
+          />
+        </Pressable>
+        {wifiOpen ? (
+          <>
+            <MeterRow label={strings.me.catVideos} value={fmt(meter.wifi.video)} bytes={meter.wifi.video} total={meter.wifi_total} barColor={colors.primary} trackColor={colors.surfaceAlt} color={colors.text} muted={colors.textMuted} />
+            <MeterRow label={strings.me.catFiles} value={fmt(meter.wifi.file)} bytes={meter.wifi.file} total={meter.wifi_total} barColor={colors.primary} trackColor={colors.surfaceAlt} color={colors.text} muted={colors.textMuted} />
+            <MeterRow label={strings.me.catYoutube} value={fmt(meter.wifi.youtube)} bytes={meter.wifi.youtube} total={meter.wifi_total} barColor={colors.primary} trackColor={colors.surfaceAlt} color={colors.text} muted={colors.textMuted} />
+            <MeterRow label={strings.me.catAppData} value={fmt(meter.wifi.app_data)} bytes={meter.wifi.app_data} total={meter.wifi_total} barColor={colors.primary} trackColor={colors.surfaceAlt} color={colors.text} muted={colors.textMuted} />
+          </>
+        ) : null}
       </Card>
 
       {/* Light / Dark Mode Switch */}
@@ -163,7 +183,14 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   title: { fontSize: type.title, fontWeight: '700' },
   cardTitle: { fontSize: type.body, fontWeight: '700' },
-  groupTitle: { fontSize: type.body, fontWeight: '700', marginTop: 4 },
+  bigNumber: { fontSize: 32, fontWeight: '800', lineHeight: 38 },
+  collapseHeader: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  groupTitle: { fontSize: type.body, fontWeight: '700' },
   body: { fontSize: type.body },
   meta: { fontSize: 14 },
   divider: { height: 1, marginVertical: 4 },
