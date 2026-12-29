@@ -122,9 +122,26 @@ export default function HomeScreen() {
             </Pressable>
           ) : null
         }
-      >
-        {/* Next Class spotlight card inside the hero (S5, SEC8) */}
-        <Card colors={colors} style={styles.heroCard}>
+      />
+
+      <View style={styles.bodyWrap}>
+        {/* U2: Order: offline banner, notice, next class, attendance status, continue learning, progress */}
+        {isOffline ? <OfflineBanner colors={colors} /> : null}
+        {loadError ? <ErrorState message={loadError} colors={colors} onRetry={onRefresh} /> : null}
+
+        {lastUpdated ? (
+          <Text style={[styles.meta, { color: colors.textMuted }]}>
+            {strings.common.lastUpdated(formatLastUpdated(lastUpdated))}
+          </Text>
+        ) : null}
+
+        {/* N1: Notices ordered alert -> warning -> info */}
+        {home.notices.map((notice) => (
+          <NoticeBanner key={notice.id} notice={notice} colors={colors} />
+        ))}
+
+        {/* Next Class Card (S5, SEC8) */}
+        <Card colors={colors}>
           <View style={styles.rowBetween}>
             <IconBadge
               icon="calendar"
@@ -185,22 +202,6 @@ export default function HomeScreen() {
             </Text>
           )}
         </Card>
-      </HeroHeader>
-
-      <View style={styles.bodyWrap}>
-        {isOffline ? <OfflineBanner colors={colors} /> : null}
-        {loadError ? <ErrorState message={loadError} colors={colors} onRetry={onRefresh} /> : null}
-
-        {lastUpdated ? (
-          <Text style={[styles.meta, { color: colors.textMuted }]}>
-            {strings.common.lastUpdated(formatLastUpdated(lastUpdated))}
-          </Text>
-        ) : null}
-
-        {/* N1: Notices ordered alert -> warning -> info */}
-        {home.notices.map((notice) => (
-          <NoticeBanner key={notice.id} notice={notice} colors={colors} />
-        ))}
 
         {/* Stay On Track Card (S1-S4, S6, S8) */}
         <Card colors={colors} style={{ backgroundColor: sotStyle.bg, borderColor: sotStyle.fg }}>
