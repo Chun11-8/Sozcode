@@ -408,21 +408,6 @@ export default function MaterialViewerScreen() {
     setBusy(false);
   };
 
-  const confirmMobileStream = () => {
-    if (!item) return;
-    const mbLabel = item.is_size_estimate
-      ? strings.common.aboutMb(item.estimated_mb)
-      : strings.common.exactMb(item.estimated_mb);
-    Alert.alert(
-      strings.viewer.streamConfirmTitle,
-      strings.viewer.streamConfirmBody(mbLabel),
-      [
-        { text: strings.common.cancel, style: 'cancel' },
-        { text: strings.viewer.streamConfirmPlay, onPress: () => setStreamApproved(true) },
-      ]
-    );
-  };
-
   if (!item) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
