@@ -38,6 +38,7 @@ import type {
 
 interface AppContextValue {
   booting: boolean;
+  runsLoaded: boolean;
   user: UserProfile | null;
   runs: CourseRun[];
   activeRunId: string | null;
@@ -80,6 +81,7 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [booting, setBooting] = useState(true);
+  const [runsLoaded, setRunsLoaded] = useState(false);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [refreshToken, setRefreshToken] = useState<string | undefined>(undefined);
   const [runs, setRuns] = useState<CourseRun[]>([]);
@@ -263,6 +265,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }
         }
         await refreshSavedFiles();
+      } finally {
+        setRunsLoaded(true);
       }
     },
     [loadRunFromCache, refreshSavedFiles, refreshUnsentCount]
@@ -375,6 +379,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const signIn = useCallback(
     async (email: string, password: string) => {
       const session = await apiLogin(email, password);
+      setRunsLoaded(false);
       setUser(session.user);
       setRefreshToken(session.refreshToken);
       userRef.current = session.user;
@@ -398,6 +403,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setRefreshToken(undefined);
     setRuns([]);
+    setRunsLoaded(false);
     setActiveRunId(null);
     setHome(null);
     setMaterialsData(null);
@@ -432,6 +438,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (val && !isWifi && userRef.current) {
         await pauseAllActiveDownloads(userRef.current.id);
         await refreshSavedFiles();
+      } finally {
+        setRunsLoaded(true);
       }
     },
     [isWifi, refreshSavedFiles]
@@ -588,6 +596,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (found) {
         await deleteSavedFile(found.item_id, found.local_uri);
         await refreshSavedFiles();
+      } finally {
+        setRunsLoaded(true);
       }
     },
     [refreshSavedFiles, savedFiles]
@@ -604,6 +614,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     <AppContext.Provider
       value={{
         booting,
+        runsLoaded,
         user,
         runs,
         activeRunId,
