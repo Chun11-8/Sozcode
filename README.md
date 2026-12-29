@@ -30,7 +30,16 @@ The mobile app **never** connects to PostgreSQL directly.
 - Node.js 22+ and npm
 - For running the mobile app: Android Studio / emulator (or an Android phone with USB debugging) for an Expo development build
 
-### 2. Configure Environment Variables
+### 2. Install Root & Server Dependencies
+```bash
+npm ci
+npm --prefix server ci
+# If npm blocks native install scripts for argon2 on your machine:
+# npm --prefix server rebuild argon2
+```
+*(Installing `server/` first is required before `npm run db:reset`, because `db/seed/seed_accounts.mjs` uses `pg` and `argon2` from `server/node_modules`.)*
+
+### 3. Configure Environment Variables
 ```bash
 cp .env.example .env
 ```
@@ -45,8 +54,8 @@ Edit `.env` and replace every `CHANGE_ME` value:
 
 > **Never commit `.env` or put database URLs/secrets in the mobile app.**
 
-### 3. Create & Reset the Database (One Command)
-> **Windows note:** `npm run db:reset` runs `db/reset.sh`, which requires Git Bash and `psql` on `PATH` (or run the SQL files in order via pgAdmin). Before running `npm run test:db`, make sure `cd server && npm install` has been run so `pg` is installed.
+### 4. Create & Reset the Database (One Command)
+> **Windows note:** `npm run db:reset` runs `db/reset.sh`, which requires Git Bash and `psql` on `PATH` (or run the SQL files in order via pgAdmin).
 
 Create the empty database once:
 ```bash
@@ -64,20 +73,16 @@ npm run db:reset
 5. Runs `db/seed/001_settings.sql` and `002_demo_data.sql`
 6. Runs `db/seed/seed_accounts.mjs` to create the 3 argon2id-hashed logins
 
-### 4. Start the REST API
+### 5. Start the REST API
 ```bash
-cd server
-npm install
-# If npm blocks native install scripts for argon2 on your machine:
-# npm rebuild argon2
-npm run dev
+npm --prefix server run dev
 ```
 Check `http://localhost:3000/health` -> `{ "ok": true }`.
 
-### 5. Build & Run the Android Development Build
+### 6. Build & Run the Android Development Build
 ```bash
+npm --prefix mobile ci
 cd mobile
-npm install
 npx expo run:android
 ```
 *(Expo Go cannot run `react-native-pdf` or custom native modules; use an Expo development build.)*
