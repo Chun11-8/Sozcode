@@ -590,6 +590,7 @@ export default function MaterialViewerScreen() {
         <View style={[styles.footer, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
           <PrimaryButton
             label={item.state === 'Done' ? strings.viewer.alreadyDone : strings.viewer.markDone}
+            variant={needsMobileStreamPrompt ? 'secondary' : 'primary'}
             colors={colors}
             disabled={item.state === 'Done'}
             loading={busy}
