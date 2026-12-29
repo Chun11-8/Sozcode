@@ -143,16 +143,16 @@ RUN_INTEGRATION_TESTS=1 npm --prefix server test
 - **Database (`db/`)**: Migrations, `n2hub_api` role (non-owner, non-superuser, `NOBYPASSRLS`), RLS on all 18 tables, `app_user_id()`, `app_now()`, `app_today()`, `can_access_run()`, `can_see_material()`, `complete_material()`, `record_watch()` (server duration only, merges ranges), `save_absence_note()`, auth token functions, seed scripts, `db/reset.sh`, and `db/tests/security.test.mjs` covering T1–T14 + T18.
 - **API (`server/`)**: Auth (`/auth/login`, `/auth/refresh` with rotation, `/auth/logout`), rate limiting, `withUser` transaction helper, `/me/runs`, `/runs/:run/home`, `/materials`, `/progress`, `/complete`, `/watch` (no client duration), `/file-url`, `/files/:token` (5-min HMAC + DB access re-check + path traversal protection + HTTP `Range` support), `PUT /sessions/:session/absence-note`, unit tests (T3–T6, T19, SEC5), and integration test suite.
 - **Mobile (`mobile/`)**: Login + SecureStore + multi-run picker (`L1–L5`), design system (`#0F6E6E` teal, light/dark WCAG AA tokens, 48 dp+ targets, 16 sp+ body text, icon+word, single `src/strings.ts`), Home, Course, Progress, Downloads, Me, Material Viewer (text, PDF with last page, link, `expo-video`, embedded YouTube), Catch-Up Pack + `"Tell the school why"` (`S1–S8`, `N1`), `expo-sqlite` cache, idempotent queue, Wi-Fi/metered download rules, locked closed items offline (`O6`), Singapore-month data meter (`D9`), sign-out wipe (`L4`/`T17`), and unit tests.
-- **Storage stubs (`server/storage/WSE101/`)**: Valid placeholder PDFs (`handbook.pdf`, `hazard-checklist.pdf`) and minimal MP4 container stub (`fire-drill.mp4`) outside any public web folder.
+- **Storage (`server/storage/WSE101/`)**: Multi-page PDFs (`handbook.pdf`, `hazard-checklist.pdf`) and a playable 10 s MP4 video (`fire-drill.mp4`) outside any public web folder.
+- **Verified against PostgreSQL 18**: `npm run test:db` (12/12 RLS & business-rule tests), `RUN_INTEGRATION_TESTS=1 npm --prefix server test` (19/19 server unit + API integration tests), `npm run test:mobile` (13/13), and `npm run typecheck` all pass.
 
 ### Not Done / Deferred (Per `docs/DECISIONS.md`)
 - **D5** Background downloads while the app is closed *(waiting downloads start when the app is open on Wi-Fi)*
 - **D10** Monthly mobile-data budget alerts (80% / 100%)
 - **N2** Mark notice as read on the phone
 - **iOS**: **Not tested** (Android development build is the target)
-- **Live PostgreSQL & Android emulator verification**: Not executed in this build environment because PostgreSQL installation was left for you and no Android SDK/emulator is present here.
-- **Sample YouTube URL (R3)**: Left unchanged from `db/setup.sql` (`abc123`); replace with a real ~10-minute workplace-safety video URL in `db/seed/` when ready.
-- **Sample MP4 (`server/storage/WSE101/fire-drill.mp4`)**: Contains a minimal valid ISO BMFF container stub (2,200 bytes) for download/Range testing; replace with a real playable MP4 video before demoing video playback on Android.
+- **Physical device / cellular / offline / media playback verification**: Login, Home, Course, Progress, Downloads, and Me were rendered on the `Medium_Tablet_API_35` Android emulator (`1.3x` font scale); live PDF/video/YouTube playback, offline queue sync, and cellular Wi-Fi-only rules have not yet been tested end-to-end on a physical Android phone.
+- **Sample YouTube URL (R3)**: Updated in `db/seed/002_demo_data.sql` to `https://www.youtube.com/watch?v=F5dvwDoN1lk` (duration kept at 600 s in `material_files` for the 70% acceptance seed).
 
 ---
 
