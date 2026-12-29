@@ -60,25 +60,26 @@ function FloatingTabBar(props: {
               accessibilityLabel={label}
               style={[
                 styles.tabItem,
-                isFocused
-                  ? [styles.tabItemActive, { backgroundColor: colors.primary }]
-                  : null,
+                isFocused ? { backgroundColor: colors.primarySoft } : null,
               ]}
             >
               <Ionicons
                 name={iconName}
-                size={21}
-                color={isFocused ? colors.onPrimary : colors.textMuted}
+                size={20}
+                color={isFocused ? colors.primary : colors.textMuted}
                 accessible={false}
               />
-              {isFocused ? (
-                <Text
-                  numberOfLines={1}
-                  style={[styles.tabLabel, { color: colors.onPrimary }]}
-                >
-                  {label}
-                </Text>
-              ) : null}
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                style={[
+                  styles.tabLabel,
+                  { color: isFocused ? colors.primary : colors.textMuted },
+                ]}
+              >
+                {label}
+              </Text>
             </Pressable>
           );
         })}
@@ -126,35 +127,36 @@ export default function TabsLayout() {
 const styles = StyleSheet.create({
   tabWrap: {
     position: 'absolute',
-    left: spacing.md,
-    right: spacing.md,
-    bottom: 14,
+    left: spacing.sm,
+    right: spacing.sm,
+    bottom: 12,
   },
   tabBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 28,
+    borderRadius: 24,
     borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
     minHeight: 64,
+    gap: 2,
   },
   tabItem: {
+    flex: 1,
     minWidth: 48,
-    minHeight: 48,
-    borderRadius: radius.pill,
-    flexDirection: 'row',
+    minHeight: 50,
+    borderRadius: radius.lg,
+    flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 12,
-    gap: 6,
-  },
-  tabItemActive: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
+    gap: 2,
   },
   tabLabel: {
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: '700',
+    textAlign: 'center',
   },
 });
