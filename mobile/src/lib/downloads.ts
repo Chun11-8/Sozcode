@@ -127,12 +127,13 @@ export async function startOrQueueDownload(options: {
     );
 
     activeDownloads.set(item.id, resumable);
-    const result = await resumable.downloadAsync();
+    const result = savedResumeData
+      ? await resumable.resumeAsync()
+      : await resumable.downloadAsync();
     activeDownloads.delete(item.id);
-    await setPref(resumePrefKey(userId, item.id), '');
 
     if (!result || !result.uri) {
-      // Download was paused (e.g. Wi-Fi dropped). Keep as waiting_wifi (D4).
+      // Download was paused (e.g. Wi-Fi dropped). Keep resumeData & mark waiting_wifi (D4, F6).
       await upsertSavedFile({ ...baseRec, status: 'waiting_wifi' });
       onUpdate?.({ ...baseRec, status: 'waiting_wifi', updated_at: new Date().toISOString() });
       return 'waiting_wifi';
@@ -140,6 +141,7 @@ export async function startOrQueueDownload(options: {
 
     // H1: Reject non-2xx HTTP statuses (e.g. 403/404/500) instead of saving error JSON as a file.
     if (result.status < 200 || result.status >= 300) {
+      await setPref(resumePrefKey(userId, item.id), '');
       try {
         const partial = new File(result.uri);
         if (partial.exists) partial.delete();
@@ -150,6 +152,9 @@ export async function startOrQueueDownload(options: {
       onUpdate?.({ ...baseRec, status: 'failed', progress: 0, updated_at: new Date().toISOString() });
       return 'failed';
     }
+
+    // F6: Clear saved resumeData only after a successful download.
+    await setPref(resumePrefKey(userId, item.id), '');
 
     const savedFile = new File(result.uri);
     const finalSize = savedFile.exists ? savedFile.size ?? item.size_bytes : item.size_bytes;
