@@ -164,8 +164,13 @@ async function fetchSessionsForRun(client: DbClient, runId: string, nowIso: stri
        an.note AS absence_note,
        an.updated_at::text AS absence_updated_at
      FROM public.session s
-     LEFT JOIN public.attendance att
-       ON att.session_id = s.session_id
+     LEFT JOIN LATERAL (
+       SELECT a.attendance_status
+         FROM public.attendance a
+        WHERE a.session_id = s.session_id
+        ORDER BY a.created_at DESC NULLS LAST, a.id DESC
+        LIMIT 1
+     ) att ON true
      LEFT JOIN public.absence_notes an
        ON an.session_id = s.session_id
      WHERE s.course_run_code = $1

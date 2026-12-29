@@ -440,10 +440,15 @@ BEGIN
       JOIN public.students s
         ON s.id = e.student_id
        AND s.user_id = v_uid
-      JOIN public.attendance a
-        ON a.registration_id = e.id
-       AND a.session_id = ses.session_id
-       AND lower(a.attendance_status) = 'absent'
+      JOIN LATERAL (
+        SELECT a.attendance_status
+          FROM public.attendance a
+         WHERE a.registration_id = e.id
+           AND a.session_id = ses.session_id
+         ORDER BY a.created_at DESC NULLS LAST, a.id DESC
+         LIMIT 1
+      ) att
+        ON lower(att.attendance_status) = 'absent'
      WHERE ses.session_id = p_session_id
   ) THEN
     RAISE EXCEPTION 'You can only add a note for your own absent class' USING ERRCODE = '42501';

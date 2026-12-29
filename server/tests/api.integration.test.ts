@@ -175,4 +175,45 @@ describe('API integration tests (requires RUN_INTEGRATION_TESTS=1 and PostgreSQL
     const aungAfter = await login(AUNG_EMAIL, DEMO_PASSWORD);
     assert.equal(aungAfter.status, 200);
   });
+
+  it('E3: duplicate attendance row counted once (uses newest row per class)', async () => {
+    const adminUrl = process.env.DATABASE_ADMIN_URL;
+    if (!adminUrl) return;
+    const admin = new pg.Client({ connectionString: adminUrl });
+    await admin.connect();
+    const dupId = 99999999;
+    try {
+      const reg = await admin.query<{ registration_id: string }>(
+        `SELECT a.registration_id
+           FROM public.attendance a
+           JOIN public.enrollment e ON e.id = a.registration_id
+           JOIN public.students s ON s.id = e.student_id
+          WHERE s.user_id = '20000000-0000-0000-0000-000000000001'
+            AND a.session_id = 'S1'
+          LIMIT 1`
+      );
+      const regId = reg.rows[0].registration_id;
+      await admin.query(
+        `INSERT INTO public.attendance (id, registration_id, session_id, attendance_status, created_at)
+         VALUES ($1, $2, 'S1', 'present', now() + interval '1 minute')`,
+        [dupId, regId]
+      );
+
+      const aung = await login(AUNG_EMAIL, DEMO_PASSWORD);
+      assert.equal(aung.status, 200);
+      const token = String(aung.json.access_token);
+      const homeRes = await fetch(`${baseUrl}/runs/${RUN}/home`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      assert.equal(homeRes.status, 200);
+      const homeJson = (await homeRes.json()) as {
+        summary: { classes_attended: number; classes_marked: number };
+      };
+      assert.equal(homeJson.summary.classes_attended, 1);
+      assert.equal(homeJson.summary.classes_marked, 1);
+    } finally {
+      await admin.query('DELETE FROM public.attendance WHERE id = $1', [dupId]);
+      await admin.end();
+    }
+  });
 });
