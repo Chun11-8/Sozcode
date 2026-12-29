@@ -438,8 +438,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (val && !isWifi && userRef.current) {
         await pauseAllActiveDownloads(userRef.current.id);
         await refreshSavedFiles();
-      } finally {
-        setRunsLoaded(true);
       }
     },
     [isWifi, refreshSavedFiles]
@@ -596,8 +594,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (found) {
         await deleteSavedFile(found.item_id, found.local_uri);
         await refreshSavedFiles();
-      } finally {
-        setRunsLoaded(true);
       }
     },
     [refreshSavedFiles, savedFiles]
