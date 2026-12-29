@@ -98,6 +98,9 @@ export default function HomeScreen() {
         : { icon: 'checkmark-circle' as const, fg: colors.success, bg: colors.successBg };
 
   const firstCatchUp = home.catch_up_packs[0];
+  const hasJoinClass = Boolean(
+    home.next_class?.is_online && home.next_class.online_meeting_details?.join_url
+  );
   const firstName = user?.full_name?.trim().split(/\s+/)[0] ?? '';
 
   return (
@@ -186,6 +189,7 @@ export default function HomeScreen() {
                       <PrimaryButton
                         label={strings.home.joinClass}
                         icon="videocam"
+                        variant={firstCatchUp ? 'secondary' : 'primary'}
                         colors={colors}
                         onPress={() =>
                           void openJoinUrl(home.next_class!.online_meeting_details!.join_url!)
@@ -240,7 +244,7 @@ export default function HomeScreen() {
             <PrimaryButton
               label={strings.common.open}
               icon="open-outline"
-              variant={firstCatchUp ? 'secondary' : 'primary'}
+              variant={firstCatchUp || hasJoinClass ? 'secondary' : 'primary'}
               colors={colors}
               onPress={() => router.push(`/material/${home.continue_item!.id}`)}
             />
