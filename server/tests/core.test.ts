@@ -6,6 +6,7 @@ import { calculateStayOnTrack } from '../src/attendance.js';
 import { createAccessToken, verifyAccessToken, hashRefreshToken, generateRefreshToken } from '../src/auth.js';
 import { signFileToken, verifyFileToken, resolveSafeStoragePath, parseHttpRange } from '../src/files.js';
 import { tidyMaterialTitle, sessionDurationHours, estimateBytesForItem } from '../src/helpers.js';
+import { redactLogPath } from '../src/app.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const storageDir = resolve(__dirname, '../storage');
@@ -134,5 +135,10 @@ describe('Helpers (M2, V/D estimates)', () => {
     const est = estimateBytesForItem('youtube', 0, 600, 5);
     assert.equal(est.estimated_mb, 50);
     assert.equal(est.is_estimate, true);
+  });
+
+  it('E4: redacts /files/:token using originalUrl even with query string', () => {
+    assert.equal(redactLogPath('/files/secret-hmac-token?foo=1'), '/files/[redacted]');
+    assert.equal(redactLogPath('/runs/WSE101-2701/home'), '/runs/WSE101-2701/home');
   });
 });
