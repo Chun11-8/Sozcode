@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { AppState } from 'react-native';
+import { AppState, useColorScheme } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { api, apiLogin, apiLogout, setApiSession, setOnSessionExpired, ApiError } from '../lib/api';
 import { loadSession, clearSession } from '../lib/secureStorage';
@@ -97,7 +97,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isWifi, setIsWifi] = useState(false);
   const [wifiOnly, setWifiOnlyState] = useState(true); // D1: on by default
-  const [darkMode, setDarkModeState] = useState(false);
+  const systemScheme = useColorScheme();
+  const [darkModeOverride, setDarkModeOverride] = useState<boolean | null>(null);
+  const darkMode = darkModeOverride ?? systemScheme === 'dark';
   const [savedFiles, setSavedFiles] = useState<SavedFileRecord[]>([]);
   const [unsentCount, setUnsentCount] = useState(0);
   const [unsentTargetIds, setUnsentTargetIds] = useState<Set<string>>(() => new Set());
@@ -301,7 +303,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ]);
         if (!mounted) return;
         if (savedWifi !== null) setWifiOnlyState(savedWifi === 'true');
-        if (savedDark !== null) setDarkModeState(savedDark === 'true');
+        if (savedDark === 'true' || savedDark === 'false') {
+          setDarkModeOverride(savedDark === 'true');
+        }
 
         if (stored) {
           setApiSession(stored);
@@ -453,7 +457,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const setDarkMode = useCallback(async (val: boolean) => {
-    setDarkModeState(val);
+    setDarkModeOverride(val);
     await setPref('dark_mode', val ? 'true' : 'false');
   }, []);
 
