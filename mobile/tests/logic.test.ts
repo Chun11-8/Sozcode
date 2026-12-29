@@ -13,6 +13,7 @@ import {
   isWifiUnmetered,
   extractYouTubeVideoId,
   singaporeMonthKey,
+  formatShortDate,
 } from '../src/lib/format.js';
 import { strings } from '../src/strings.js';
 import { createRefreshCoordinator } from '../src/lib/authRefresh.js';
@@ -199,5 +200,16 @@ describe('Size formatting (U10)', () => {
     assert.equal(strings.common.aboutMb(0.02), 'less than 0.1 MB');
     assert.equal(strings.common.exactMb(0.75), '0.75 MB');
     assert.equal(strings.common.aboutMb(50), 'about 50 MB');
+  });
+});
+
+describe('Course and closing date labels (E2)', () => {
+  it('formats course start/end dates and item closing date', () => {
+    const courseDates = strings.home.courseDates(
+      formatShortDate('2027-01-05'),
+      formatShortDate('2027-01-25')
+    );
+    assert.ok(courseDates.includes('Jan'));
+    assert.equal(strings.course.closesOn(formatShortDate('2027-01-18')), 'Closes Mon, 18 Jan');
   });
 });

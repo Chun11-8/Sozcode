@@ -113,6 +113,14 @@ export default function HomeScreen() {
         colors={colors}
         eyebrow={firstName ? strings.home.greeting(firstName) : strings.home.yourCourse}
         title={home.run?.course_name ?? strings.appName}
+        subtitle={
+          home.run?.start_date && home.run?.end_date
+            ? strings.home.courseDates(
+                formatShortDate(home.run.start_date),
+                formatShortDate(home.run.end_date)
+              )
+            : undefined
+        }
         rightAction={
           runs.length > 1 ? (
             <Pressable

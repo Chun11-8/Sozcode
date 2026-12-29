@@ -14,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { cardShadow, radius, spacing, type, type ThemeColors } from '../theme/tokens';
 import type { ItemType, MaterialItem, Notice } from '../types/api';
 import type { SavedFileRecord } from '../lib/db';
-import { formatDuration } from '../lib/format';
+import { formatDuration, formatShortDate } from '../lib/format';
 import { strings } from '../strings';
 
 export function Card({
@@ -471,7 +471,10 @@ export function MaterialRow({
       ? strings.common.exactMb(item.estimated_mb)
       : '';
   const durLabel = formatDuration(item.duration_seconds);
-  const metaParts = [sizeLabel, durLabel].filter(Boolean).join(' · ');
+  const closesLabel = item.available_until
+    ? strings.course.closesOn(formatShortDate(item.available_until))
+    : '';
+  const metaParts = [sizeLabel, durLabel, closesLabel].filter(Boolean).join(' · ');
 
   const stateBadge =
     item.state === 'Done'

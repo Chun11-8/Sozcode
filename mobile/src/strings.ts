@@ -77,6 +77,7 @@ export const strings = {
     online: 'Online',
     greeting: (name: string) => `Hi, ${name}`,
     yourCourse: 'Your course',
+    courseDates: (start: string, end: string) => `${start} – ${end}`,
   },
   course: {
     title: 'Course',
@@ -90,6 +91,7 @@ export const strings = {
     failed: 'Failed',
     courseWide: 'All classes',
     closedOffline: 'This item is closed.',
+    closesOn: (date: string) => `Closes ${date}`,
     watchedPercent: (pct: number) => `${pct}% watched`,
     searchPlaceholder: 'Search materials...',
     filterAll: 'All',

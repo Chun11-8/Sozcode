@@ -161,6 +161,7 @@ RUN_INTEGRATION_TESTS=1 npm --prefix server test
 - **Watch time honesty (SEC9)**: Video watch progress is reported from the player position on the learner's phone, so it **cannot be fully proven** against a modified client. The server mitigates common cheating by taking video length from `material_files` (never from the phone), rejecting negative or out-of-bounds ranges, merging overlapping ranges in SQL inside an advisory lock, and only awarding completion once the database threshold (`video_complete_percent`) is reached.
 - **Attendance hours basis**: Uses the **15 hours** of planned sessions (`S1` 4h + `S2` 3h + `S3` 4h + `S4` 4h) rather than the `16` hours metadata in `course_type.course_duration`. Confirm with the client before production rollout.
 - **School rules**: All thresholds (`75%`, `sessions`/`hours`, `90%`, `allow_mobile_download`, `youtube_mb_per_minute`) live in `public.school_settings` — never hardcoded in app or API logic.
+- **Course & closing dates**: `db/setup.sql` has no separate assignment due-date columns, so the app displays course start/end dates (`course_run.start_date`–`end_date`) and material closing dates (`available_until`).
 - **Data meter**: Counts bytes downloaded/sent **by this app only** (`App data` tracks API response body length). Numbers are close estimates, not exact carrier billing.
 - **Meeting details (SEC8)**: Returned only to learners who pass `can_access_run` RLS and never written to server logs.
 - **Production HTTPS**: Local HTTP is for development on the same Wi-Fi only; production **must** use HTTPS.

@@ -315,8 +315,11 @@ export function createCoursesRouter(): Router {
         course_name: string;
         venue: string;
         instructor_name: string;
+        start_date: string;
+        end_date: string;
       }>(
-        `SELECT r.id, r.course_type_code, ct.name AS course_name, r.venue, r.instructor_name
+        `SELECT r.id, r.course_type_code, ct.name AS course_name, r.venue, r.instructor_name,
+                r.start_date::text, r.end_date::text
            FROM public.course_run r
            JOIN public.course_type ct ON ct.code = r.course_type_code
           WHERE r.id = $1`,
