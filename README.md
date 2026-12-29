@@ -128,6 +128,8 @@ npm run test:db
 RUN_INTEGRATION_TESTS=1 npm --prefix server test
 ```
 
+> **Before a live demo**, run `npm run db:reset` so demo accounts start in a clean seeded state.
+
 ---
 
 ## Status: Done vs. Not Done

@@ -1,6 +1,7 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Server } from 'node:http';
+import pg from 'pg';
 import { createApp } from '../src/app.js';
 import { closePool } from '../src/db.js';
 import { getConfig } from '../src/config.js';
@@ -37,6 +38,22 @@ describe('API integration tests (requires RUN_INTEGRATION_TESTS=1 and PostgreSQL
   after(async () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await closePool();
+    // F8: Clean up Su Su's R2_PDF completion created during T10/T14 test so demo data stays clean.
+    const adminUrl = process.env.DATABASE_ADMIN_URL;
+    if (adminUrl) {
+      const admin = new pg.Client({ connectionString: adminUrl });
+      await admin.connect();
+      try {
+        await admin.query(
+          `DELETE FROM public.learner_resource_progress
+            WHERE user_id = '20000000-0000-0000-0000-000000000002'
+              AND resource_item_id = $1`,
+          [R2_PDF]
+        );
+      } finally {
+        await admin.end();
+      }
+    }
   });
 
   async function login(email: string, password: string) {
