@@ -157,14 +157,20 @@ export default function DownloadsScreen() {
                     />
                   </View>
                 ) : null}
-                <View style={{ flex: 1 }}>
-                  <PrimaryButton
-                    label={strings.downloads.deleteOne}
-                    variant="danger"
-                    colors={colors}
-                    onPress={() => void removeSavedFile(rec.item_id)}
-                  />
-                </View>
+                <Pressable
+                  onPress={() => void removeSavedFile(rec.item_id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${strings.downloads.deleteOne} ${rec.title}`}
+                  style={[
+                    styles.smallDeleteBtn,
+                    { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+                  ]}
+                >
+                  <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
+                  <Text style={[styles.smallDeleteText, { color: colors.textMuted }]}>
+                    {strings.downloads.deleteOne}
+                  </Text>
+                </Pressable>
               </View>
             </Card>
           );
@@ -195,20 +201,40 @@ export default function DownloadsScreen() {
               isPastClosingDate(rec.available_until, materialsData?.server_today);
             return (
               <Card key={rec.item_id} colors={colors}>
-                <Pressable
-                  onPress={() => router.push(`/material/${rec.item_id}`)}
-                  accessibilityRole="button"
-                  accessibilityLabel={strings.common.openItemLabel(rec.title)}
-                  style={styles.rowBetween}
-                >
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Text style={[styles.cardTitle, { color: colors.text }]}>{rec.title}</Text>
-                    <Text style={[styles.meta, { color: colors.textMuted }]}>
-                      {strings.common.exactMb(formatBytesAsMb(rec.size_bytes))}
+                <View style={styles.rowBetween}>
+                  <Pressable
+                    onPress={() => router.push(`/material/${rec.item_id}`)}
+                    accessibilityRole="button"
+                    accessibilityLabel={strings.common.openItemLabel(rec.title)}
+                    style={[styles.rowBetween, { flex: 1 }]}
+                  >
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <Text style={[styles.cardTitle, { color: colors.text }]}>{rec.title}</Text>
+                      <Text style={[styles.meta, { color: colors.textMuted }]}>
+                        {strings.common.exactMb(formatBytesAsMb(rec.size_bytes))}
+                      </Text>
+                    </View>
+                    <Ionicons
+                      name={locked ? 'lock-closed' : 'chevron-forward'}
+                      size={20}
+                      color={locked ? colors.alert : colors.textMuted}
+                    />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => void removeSavedFile(rec.item_id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${strings.downloads.deleteOne} ${rec.title}`}
+                    style={[
+                      styles.smallDeleteBtn,
+                      { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+                    ]}
+                  >
+                    <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
+                    <Text style={[styles.smallDeleteText, { color: colors.textMuted }]}>
+                      {strings.downloads.deleteOne}
                     </Text>
-                  </View>
-                  <Ionicons name={locked ? 'lock-closed' : 'chevron-forward'} size={22} color={locked ? colors.alert : colors.textMuted} />
-                </Pressable>
+                  </Pressable>
+                </View>
                 {locked ? (
                   <IconBadge
                     icon="lock-closed"
@@ -217,12 +243,6 @@ export default function DownloadsScreen() {
                     bg={colors.alertBg}
                   />
                 ) : null}
-                <PrimaryButton
-                  label={strings.downloads.deleteOne}
-                  variant="secondary"
-                  colors={colors}
-                  onPress={() => void removeSavedFile(rec.item_id)}
-                />
               </Card>
             );
           })}
@@ -241,7 +261,19 @@ export default function DownloadsScreen() {
 const styles = StyleSheet.create({
   container: { flexGrow: 1, padding: spacing.md, paddingBottom: 108, gap: spacing.sm },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  actionRow: { flexDirection: 'row', gap: spacing.sm },
+  actionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  smallDeleteBtn: {
+    minHeight: 48,
+    minWidth: 48,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  smallDeleteText: { fontSize: 14, fontWeight: '600' },
   sectionHeader: { fontSize: type.title, fontWeight: '700', marginTop: spacing.sm },
   cardTitle: { fontSize: type.body, fontWeight: '700' },
   body: { fontSize: type.body, lineHeight: type.bodyLine },
