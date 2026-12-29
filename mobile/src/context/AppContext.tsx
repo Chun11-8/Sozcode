@@ -8,6 +8,7 @@ import {
   getPref,
   listSavedFiles,
   loadCache,
+  resetInterruptedDownloads,
   saveCache,
   setPref,
   wipeLearnerData,
@@ -314,6 +315,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               await loadRunFromCache(stored.user.id, startRun);
             }
           }
+          await resetInterruptedDownloads(stored.user.id);
           await refreshSavedFiles();
           await refreshUnsentCount();
           void refreshAll(lastRunPref ?? undefined);

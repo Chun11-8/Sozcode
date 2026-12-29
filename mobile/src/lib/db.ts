@@ -165,6 +165,14 @@ export interface SavedFileRecord {
   updated_at: string;
 }
 
+export async function resetInterruptedDownloads(userId: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    `UPDATE saved_files SET status = 'waiting_wifi' WHERE user_id = ? AND status = 'saving'`,
+    [userId]
+  );
+}
+
 export async function upsertSavedFile(record: Omit<SavedFileRecord, 'updated_at'>): Promise<void> {
   const db = await getDb();
   await db.runAsync(
