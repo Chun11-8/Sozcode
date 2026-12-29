@@ -1,13 +1,17 @@
 -- 002_demo_data.sql
--- Demo metadata, session-material links, and Aung's existing video watch range (V6).
--- Note: R3's YouTube URL is intentionally left as defined in db/setup.sql (no replacement link supplied yet).
+-- Demo metadata, session-material links, real YouTube URL (R3), and Aung's existing video watch range (V6).
+
+-- Replace placeholder R3 YouTube URL from setup.sql with a real workplace safety training video.
+UPDATE public.course_resource_items
+   SET item_name = 'https://www.youtube.com/watch?v=F5dvwDoN1lk'
+ WHERE id = '40000000-0000-0000-0000-000000000003';
 
 -- Titles, file sizes (bytes matching server/storage/WSE101/), and durations (seconds).
 INSERT INTO public.material_files (resource_item_id, title, size_bytes, duration_seconds) VALUES
-  ('40000000-0000-0000-0000-000000000002', 'Course Handbook (PDF)',      1244, NULL),
-  ('40000000-0000-0000-0000-000000000003', 'Spotting Hazards at Work',      0,  600),
-  ('40000000-0000-0000-0000-000000000004', 'Hazard Checklist (PDF)',      743, NULL),
-  ('40000000-0000-0000-0000-000000000005', 'Fire Drill Walkthrough',     2200,  120)
+  ('40000000-0000-0000-0000-000000000002', 'Course Handbook (PDF)',      120031, NULL),
+  ('40000000-0000-0000-0000-000000000003', 'Spotting Hazards at Work',           0,  600),
+  ('40000000-0000-0000-0000-000000000004', 'Hazard Checklist (PDF)',       90085, NULL),
+  ('40000000-0000-0000-0000-000000000005', 'Fire Drill Walkthrough',      788493,   10)
 ON CONFLICT (resource_item_id) DO UPDATE SET
   title            = EXCLUDED.title,
   size_bytes       = EXCLUDED.size_bytes,

@@ -223,31 +223,31 @@ describe('PostgreSQL RLS & business rule tests (as n2hub_api)', () => {
   it('T12 & T13 & SEC9: record_watch merges replays, ignores skips, rejects impossible ranges', async () => {
     await setDemoNow(admin, '2027-01-18 10:00+08');
     await withUser(api, SUSU, async (c) => {
-      // Play 0-60 twice on 120s video -> 60s = 50%
+      // Play 0-5 twice on 10s video -> 5s = 50%
       const r1 = await c.query(
         'SELECT * FROM public.record_watch($1, $2, $3::jsonb)',
-        [RUN, R5_VIDEO, JSON.stringify([{ start_sec: 0, end_sec: 60 }, { start_sec: 0, end_sec: 60 }])]
+        [RUN, R5_VIDEO, JSON.stringify([{ start_sec: 0, end_sec: 5 }, { start_sec: 0, end_sec: 5 }])]
       );
-      assert.equal(r1.rows[0].watched_seconds, 60);
+      assert.equal(r1.rows[0].watched_seconds, 5);
       assert.equal(r1.rows[0].percent_watched, 50);
 
-      // Skip to last 10s (110-120) -> 70s total, NOT 120s
+      // Skip to last 2s (8-10) -> 7s total (70%), NOT 10s
       const r2 = await c.query(
         'SELECT * FROM public.record_watch($1, $2, $3::jsonb)',
-        [RUN, R5_VIDEO, JSON.stringify([{ start_sec: 110, end_sec: 120 }])]
+        [RUN, R5_VIDEO, JSON.stringify([{ start_sec: 8, end_sec: 10 }])]
       );
-      assert.equal(r2.rows[0].watched_seconds, 70);
-      assert.equal(r2.rows[0].percent_watched, 58);
+      assert.equal(r2.rows[0].watched_seconds, 7);
+      assert.equal(r2.rows[0].percent_watched, 70);
 
       // Reject negative / past-duration ranges
       await expectReject(
         c,
-        () => c.query('SELECT * FROM public.record_watch($1, $2, $3::jsonb)', [RUN, R5_VIDEO, JSON.stringify([{ start_sec: -5, end_sec: 10 }])]),
+        () => c.query('SELECT * FROM public.record_watch($1, $2, $3::jsonb)', [RUN, R5_VIDEO, JSON.stringify([{ start_sec: -5, end_sec: 5 }])]),
         /out of bounds/
       );
       await expectReject(
         c,
-        () => c.query('SELECT * FROM public.record_watch($1, $2, $3::jsonb)', [RUN, R5_VIDEO, JSON.stringify([{ start_sec: 100, end_sec: 121 }])]),
+        () => c.query('SELECT * FROM public.record_watch($1, $2, $3::jsonb)', [RUN, R5_VIDEO, JSON.stringify([{ start_sec: 5, end_sec: 11 }])]),
         /out of bounds/
       );
     });
