@@ -15,6 +15,7 @@ import {
   singaporeMonthKey,
 } from '../src/lib/format.js';
 import { strings } from '../src/strings.js';
+import { createRefreshCoordinator } from '../src/lib/authRefresh.js';
 
 describe('Video range tracking (V1-V4, O4, T12, T13)', () => {
   it('T12: playing 0-60 twice on a 100s video gives 60%', () => {
@@ -109,5 +110,84 @@ describe('UI strings simple English check (Section 8)', () => {
     for (const bad of ['sync', 'cache', 'enrolment']) {
       assert.equal(allText.includes(bad), false, `Forbidden word "${bad}" found in strings.ts`);
     }
+  });
+});
+
+describe('Auth refresh coordinator (F4)', () => {
+  it('shares 1 refresh call across 3 parallel expired requests', async () => {
+    let session: { accessToken: string; refreshToken: string } | null = {
+      accessToken: 'expired',
+      refreshToken: 'rt-1',
+    };
+    let refreshCalls = 0;
+    let unauthorizedCalls = 0;
+
+    const coordinator = createRefreshCoordinator({
+      getSession: async () => session,
+      doRefresh: async () => {
+        refreshCalls += 1;
+        await new Promise((r) => setTimeout(r, 20));
+        return {
+          status: 200,
+          session: { accessToken: 'fresh', refreshToken: 'rt-2' },
+        };
+      },
+      onRefreshed: async (next) => {
+        session = next;
+      },
+      onUnauthorized: async () => {
+        unauthorizedCalls += 1;
+        session = null;
+      },
+    });
+
+    const results = await Promise.all([
+      coordinator.refresh(),
+      coordinator.refresh(),
+      coordinator.refresh(),
+    ]);
+
+    assert.equal(refreshCalls, 1);
+    assert.equal(unauthorizedCalls, 0);
+    assert.equal(session?.accessToken, 'fresh');
+    assert.equal(results.every((r) => r.session?.accessToken === 'fresh'), true);
+  });
+
+  it('keeps session on 429/500 and signs out only on 401', async () => {
+    let session: { accessToken: string; refreshToken: string } | null = {
+      accessToken: 'expired',
+      refreshToken: 'rt-1',
+    };
+    let nextStatus = 429;
+    let unauthorizedCalls = 0;
+
+    const coordinator = createRefreshCoordinator({
+      getSession: async () => session,
+      doRefresh: async () => ({ status: nextStatus }),
+      onRefreshed: async (next) => {
+        session = next;
+      },
+      onUnauthorized: async () => {
+        unauthorizedCalls += 1;
+        session = null;
+      },
+    });
+
+    const rateLimited = await coordinator.refresh();
+    assert.equal(rateLimited.status, 429);
+    assert.equal(unauthorizedCalls, 0);
+    assert.ok(session);
+
+    nextStatus = 500;
+    const serverErr = await coordinator.refresh();
+    assert.equal(serverErr.status, 500);
+    assert.equal(unauthorizedCalls, 0);
+    assert.ok(session);
+
+    nextStatus = 401;
+    const unauthorized = await coordinator.refresh();
+    assert.equal(unauthorized.status, 401);
+    assert.equal(unauthorizedCalls, 1);
+    assert.equal(session, null);
   });
 });

@@ -1,6 +1,7 @@
 import NetInfo from '@react-native-community/netinfo';
 import { isWifiUnmetered } from './format';
 import { logUsage } from './db';
+import { createRefreshCoordinator } from './authRefresh';
 import { loadSession, saveSession, clearSession, type StoredSession } from './secureStorage';
 import { strings } from '../strings';
 import type {
@@ -73,37 +74,41 @@ async function trackAppDataBytes(userId: string | undefined, byteLength: number)
   }
 }
 
-async function refreshTokens(): Promise<StoredSession | null> {
-  const existing = currentSession ?? (await loadSession());
-  if (!existing) return null;
-
-  const res = await fetchWithTimeout(`${API_BASE_URL}/auth/refresh`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refresh_token: existing.refreshToken }),
-  });
-
-  if (!res.ok) {
+const refreshCoordinator = createRefreshCoordinator<StoredSession>({
+  getSession: async () => currentSession ?? (await loadSession()),
+  doRefresh: async (existing) => {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: existing.refreshToken }),
+    });
+    if (!res.ok) {
+      return { status: res.status };
+    }
+    const data = (await res.json()) as {
+      access_token: string;
+      refresh_token: string;
+      user: UserProfile;
+    };
+    return {
+      status: res.status,
+      session: {
+        accessToken: data.access_token,
+        refreshToken: data.refresh_token,
+        user: data.user,
+      },
+    };
+  },
+  onRefreshed: async (next) => {
+    currentSession = next;
+    await saveSession(next);
+  },
+  onUnauthorized: async () => {
     currentSession = null;
     await clearSession();
     onSessionExpired?.();
-    return null;
-  }
-
-  const data = (await res.json()) as {
-    access_token: string;
-    refresh_token: string;
-    user: UserProfile;
-  };
-  const next: StoredSession = {
-    accessToken: data.access_token,
-    refreshToken: data.refresh_token,
-    user: data.user,
-  };
-  currentSession = next;
-  await saveSession(next);
-  return next;
-}
+  },
+});
 
 async function authedFetch<T>(
   path: string,
@@ -126,11 +131,14 @@ async function authedFetch<T>(
   });
 
   if (res.status === 401 && retry) {
-    const refreshed = await refreshTokens();
-    if (refreshed) {
+    const refreshed = await refreshCoordinator.refresh();
+    if (refreshed.session) {
       return authedFetch<T>(path, options, false);
     }
-    throw new ApiError(401, strings.common.signInAgain);
+    if (refreshed.status === 401) {
+      throw new ApiError(401, strings.common.signInAgain);
+    }
+    throw new ApiError(refreshed.status, strings.common.somethingWrong);
   }
 
   const rawText = await res.text();
