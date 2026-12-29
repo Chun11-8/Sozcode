@@ -8,6 +8,11 @@ import { createCoursesRouter } from './routes/courses.js';
 import { createMaterialsRouter, createFilesRouter } from './routes/materials.js';
 import { createSessionsRouter } from './routes/sessions.js';
 
+export function redactLogPath(rawUrl: string): string {
+  const pathOnly = rawUrl.split('?')[0] ?? rawUrl;
+  return pathOnly.startsWith('/files/') ? '/files/[redacted]' : pathOnly;
+}
+
 export function createApp() {
   const cfg = getConfig();
   const app = express();
@@ -30,7 +35,7 @@ export function createApp() {
     const start = Date.now();
     res.on('finish', () => {
       if (cfg.NODE_ENV !== 'test') {
-        const safePath = req.path.startsWith('/files/') ? '/files/[redacted]' : req.path;
+        const safePath = redactLogPath(req.originalUrl || req.url);
         console.log(`${req.method} ${safePath} ${res.statusCode} ${Date.now() - start}ms`);
       }
     });
