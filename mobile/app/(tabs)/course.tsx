@@ -10,24 +10,20 @@ import {
   HeroHeader,
   LoadingPlaceholders,
   MaterialRow,
-  SearchFilterBar,
-  SectionTile,
 } from '../../src/components/ui';
 import { isPastClosingDate } from '../../src/lib/format';
 import { radius, spacing, type } from '../../src/theme/tokens';
 import { strings } from '../../src/strings';
 import type { MaterialItem } from '../../src/types/api';
 
-type FilterMode = 'all' | 'New' | 'Started' | 'Done' | 'saved';
+type FilterMode = 'all' | 'saved';
 
 export default function CourseScreen() {
   const { home, materialsData, savedFiles, isOffline, loadError, runs, colors, refreshAll } =
     useApp();
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
-  const [query, setQuery] = useState('');
   const [filterMode, setFilterMode] = useState<FilterMode>('all');
-  const [selectedSection, setSelectedSection] = useState<string | null>(null);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -52,24 +48,18 @@ export default function CourseScreen() {
   }, [materialsData]);
 
   const filteredSections = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return sections
-      .filter(([name]) => !selectedSection || name === selectedSection)
       .map(([name, group]) => {
         const items = group.items.filter((item) => {
-          if (q && !item.title.toLowerCase().includes(q)) return false;
           if (filterMode === 'saved') {
             return savedById.get(item.id)?.status === 'saved';
-          }
-          if (filterMode !== 'all') {
-            return item.state === filterMode;
           }
           return true;
         });
         return [name, { ...group, items }] as const;
       })
       .filter(([, group]) => group.items.length > 0);
-  }, [sections, selectedSection, query, filterMode, savedById]);
+  }, [sections, filterMode, savedById]);
 
   if (loadError && !materialsData) {
     return (
@@ -107,9 +97,6 @@ export default function CourseScreen() {
 
   const filterChips: Array<{ key: FilterMode; label: string }> = [
     { key: 'all', label: strings.course.filterAll },
-    { key: 'New', label: strings.course.stateNew },
-    { key: 'Started', label: strings.course.stateStarted },
-    { key: 'Done', label: strings.course.stateDone },
     { key: 'saved', label: strings.course.filterSaved },
   ];
 
@@ -123,23 +110,11 @@ export default function CourseScreen() {
         colors={colors}
         title={strings.course.title}
         subtitle={home?.run?.course_name}
-      >
-        <SearchFilterBar
-          value={query}
-          onChangeText={setQuery}
-          placeholder={strings.course.searchPlaceholder}
-          colors={colors}
-          onDark
-        />
-      </HeroHeader>
+      />
 
       <View style={styles.bodyWrap}>
-        {/* Status filter pills */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipRow}
-        >
+        {/* U6: At most All and Saved filter chips */}
+        <View style={styles.chipRow}>
           {filterChips.map((chip) => {
             const active = filterMode === chip.key;
             return (
@@ -167,52 +142,11 @@ export default function CourseScreen() {
               </Pressable>
             );
           })}
-        </ScrollView>
+        </View>
 
-        {/* 2-column Section Grid (Categories style) */}
-        {sections.length > 1 ? (
-          <View style={{ gap: spacing.sm }}>
-            <View style={styles.rowBetween}>
-              <Text style={[styles.sectionHeader, { color: colors.text }]}>
-                {strings.course.sections}
-              </Text>
-              {selectedSection ? (
-                <Pressable
-                  onPress={() => setSelectedSection(null)}
-                  accessibilityRole="button"
-                  style={styles.clearSectionBtn}
-                >
-                  <Text style={[styles.clearSectionText, { color: colors.primary }]}>
-                    {strings.course.allSections}
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-            <View style={styles.sectionGrid}>
-              {sections.map(([sectionName, group]) => {
-                const count = group.items.filter((i) => i.item_type !== 'text').length;
-                const isSelected = selectedSection === sectionName;
-                return (
-                  <SectionTile
-                    key={sectionName}
-                    title={sectionName}
-                    countLabel={strings.course.itemsCount(count)}
-                    selected={isSelected}
-                    colors={colors}
-                    onPress={() =>
-                      setSelectedSection(isSelected ? null : sectionName)
-                    }
-                  />
-                );
-              })}
-            </View>
-          </View>
-        ) : null}
-
-        {/* Material items */}
         {filteredSections.length === 0 ? (
           <EmptyState
-            icon="search-outline"
+            icon="folder-open-outline"
             message={strings.common.nothingYet}
             colors={colors}
           />
@@ -266,28 +200,16 @@ const styles = StyleSheet.create({
   scrollContent: { flexGrow: 1, paddingBottom: 108 },
   emptyWrap: { flexGrow: 1, padding: spacing.md, paddingTop: 64, gap: spacing.sm },
   bodyWrap: { padding: spacing.md, gap: spacing.md },
-  chipRow: { gap: spacing.xs, paddingVertical: 2 },
+  chipRow: { flexDirection: 'row', gap: spacing.xs, paddingVertical: 2 },
   filterChip: {
-    minHeight: 44,
-    paddingHorizontal: 16,
+    minHeight: 48,
+    paddingHorizontal: 20,
     borderRadius: radius.pill,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  filterChipText: { fontSize: 15, fontWeight: '700' },
-  sectionGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  rowBetween: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  clearSectionBtn: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 8 },
-  clearSectionText: { fontSize: 15, fontWeight: '700' },
+  filterChipText: { fontSize: 16, fontWeight: '700' },
   sectionHeader: { fontSize: type.title, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   body: { fontSize: type.body, lineHeight: type.bodyLine },
