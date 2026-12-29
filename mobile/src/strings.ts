@@ -113,6 +113,7 @@ export const strings = {
     waitingWifiMsg: 'Waiting for Wi-Fi to save this file.',
     saveSuccess: 'Saved to your phone.',
     saveFailed: 'Could not save this file. Try again.',
+    waitingToSend: 'Waiting to send',
   },
   progress: {
     title: 'Progress',

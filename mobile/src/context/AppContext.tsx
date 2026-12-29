@@ -22,7 +22,7 @@ import {
   startOrQueueDownload,
 } from '../lib/downloads';
 import { isWifiUnmetered } from '../lib/format';
-import { mergeRanges } from '../lib/videoRanges';
+import { mergeRanges, percentWatched, uniqueWatchedSeconds } from '../lib/videoRanges';
 import { strings } from '../strings';
 import { lightColors, darkColors, type ThemeColors } from '../theme/tokens';
 import type {
@@ -456,6 +456,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         await queueComplete(uid, runId, itemId);
+        setMaterialsData((prev) => {
+          if (!prev) return prev;
+          const nextMaterials = prev.materials.map((m) =>
+            m.id === itemId ? { ...m, state: 'Done' as const } : m
+          );
+          const nextData = { ...prev, materials: nextMaterials };
+          void saveCache(uid, `materials:${runId}`, nextData);
+          return nextData;
+        });
         await refreshUnsentCount();
         setToastMessage(strings.common.sentLater);
       }
@@ -496,6 +505,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           return null;
         }
         await queueWatch(uid, runId, itemId, ranges);
+        setMaterialsData((prev) => {
+          if (!prev) return prev;
+          const threshold = prev.settings.video_complete_percent;
+          const nextMaterials = prev.materials.map((m) => {
+            if (m.id !== itemId) return m;
+            const duration = m.duration_seconds ?? 0;
+            const merged =
+              duration > 0 ? mergeRanges([...m.ranges, ...ranges], duration) : [...m.ranges, ...ranges];
+            const watched = duration > 0 ? uniqueWatchedSeconds(merged, duration) : m.watched_seconds;
+            const pct = duration > 0 ? percentWatched(merged, duration) : m.percent_watched;
+            const nextState =
+              m.state === 'Done' || pct >= threshold
+                ? ('Done' as const)
+                : watched > 0
+                  ? ('Started' as const)
+                  : m.state;
+            return {
+              ...m,
+              ranges: merged,
+              watched_seconds: Math.max(m.watched_seconds, watched),
+              percent_watched: Math.max(m.percent_watched, pct),
+              state: nextState,
+            };
+          });
+          const nextData = { ...prev, materials: nextMaterials };
+          void saveCache(uid, `materials:${runId}`, nextData);
+          return nextData;
+        });
         await refreshUnsentCount();
         return null;
       }

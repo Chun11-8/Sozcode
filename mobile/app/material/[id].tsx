@@ -280,6 +280,7 @@ export default function MaterialViewerScreen() {
     isOffline,
     isWifi,
     wifiOnly,
+    unsentCount,
     colors,
     markMaterialDone,
     sendWatchRanges,
@@ -307,6 +308,7 @@ export default function MaterialViewerScreen() {
   const [fileError, setFileError] = useState(false);
   const [streamApproved, setStreamApproved] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [waitingToSend, setWaitingToSend] = useState(false);
 
   const closedOffline =
     isOffline &&
@@ -391,6 +393,7 @@ export default function MaterialViewerScreen() {
     if (!item) return;
     setBusy(true);
     await markMaterialDone(item.id);
+    if (isOffline) setWaitingToSend(true);
     await refreshAll();
     setBusy(false);
   };
@@ -447,6 +450,14 @@ export default function MaterialViewerScreen() {
       <Stack.Screen options={{ title: item.title }} />
       <ScrollView contentContainerStyle={styles.scroll}>
         <Text style={[styles.title, { color: colors.text }]}>{item.title}</Text>
+        {(waitingToSend || (isOffline && unsentCount > 0)) ? (
+          <IconBadge
+            icon="cloud-upload-outline"
+            label={strings.viewer.waitingToSend}
+            color={colors.warning}
+            bg={colors.warningBg}
+          />
+        ) : null}
 
         {item.item_type === 'text' ? (
           <Card colors={colors}>
