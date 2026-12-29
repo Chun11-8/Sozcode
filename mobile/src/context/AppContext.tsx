@@ -450,6 +450,56 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await setPref('dark_mode', val ? 'true' : 'false');
   }, []);
 
+  const syncDerivedProgress = useCallback(
+    (uid: string, runId: string, nextMaterials: MaterialItem[]) => {
+      const countable = nextMaterials.filter((m) => m.countable);
+      const materialsDone = countable.filter((m) => m.state === 'Done').length;
+      const materialsTotal = countable.length;
+
+      setHome((prev) => {
+        if (!prev) return prev;
+        const nextHome = {
+          ...prev,
+          summary: {
+            ...prev.summary,
+            materials_done: materialsDone,
+            materials_total: materialsTotal,
+          },
+        };
+        void saveCache(uid, `home:${runId}`, nextHome);
+        return nextHome;
+      });
+
+      setProgress((prev) => {
+        if (!prev) return prev;
+        const secMap = new Map<string, { done: number; total: number }>();
+        for (const m of countable) {
+          const cur = secMap.get(m.section_name) ?? { done: 0, total: 0 };
+          cur.total += 1;
+          if (m.state === 'Done') cur.done += 1;
+          secMap.set(m.section_name, cur);
+        }
+        const nextSections = prev.sections.map((s) => {
+          const counts = secMap.get(s.section_name);
+          return counts ? { ...s, done: counts.done, total: counts.total } : s;
+        });
+        const nextProgress = {
+          ...prev,
+          summary: {
+            ...prev.summary,
+            materials_done: materialsDone,
+            materials_total: materialsTotal,
+          },
+          sections: nextSections,
+          remaining: countable.filter((m) => m.state !== 'Done'),
+        };
+        void saveCache(uid, `progress:${runId}`, nextProgress);
+        return nextProgress;
+      });
+    },
+    []
+  );
+
   const markMaterialDone = useCallback(
     async (itemId: string) => {
       const uid = userRef.current?.id;
@@ -471,13 +521,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           );
           const nextData = { ...prev, materials: nextMaterials };
           void saveCache(uid, `materials:${runId}`, nextData);
+          syncDerivedProgress(uid, runId, nextMaterials);
           return nextData;
         });
         await refreshUnsentCount();
         setToastMessage(strings.common.sentLater);
       }
     },
-    [refreshAll, refreshUnsentCount]
+    [refreshAll, refreshUnsentCount, syncDerivedProgress]
   );
 
   const sendWatchRanges = useCallback(
@@ -539,13 +590,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           });
           const nextData = { ...prev, materials: nextMaterials };
           void saveCache(uid, `materials:${runId}`, nextData);
+          syncDerivedProgress(uid, runId, nextMaterials);
           return nextData;
         });
         await refreshUnsentCount();
         return null;
       }
     },
-    [refreshUnsentCount]
+    [refreshUnsentCount, syncDerivedProgress]
   );
 
   const saveAbsenceNote = useCallback(
