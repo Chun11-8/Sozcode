@@ -40,6 +40,7 @@ Edit `.env` and replace every `CHANGE_ME` value:
 - `DATABASE_URL` — must use the `n2hub_api` role with the same password
 - `SEED_DEFAULT_PASSWORD` — password (8+ chars) assigned to the three demo logins when seeding
 - `ACCESS_TOKEN_SECRET` & `FILE_URL_SECRET` — generate random secrets with `openssl rand -hex 32`
+- `PUBLIC_API_BASE_URL` — base URL used for signed file/video links (`http://10.0.2.2:3000` for Android emulator, or `http://<PC_LAN_IP>:3000` for a physical phone; **do not leave as `localhost`** or devices cannot open PDFs/videos)
 - `EXPO_PUBLIC_API_BASE_URL` — API URL reachable from the phone/emulator (`http://10.0.2.2:3000` for Android emulator, or your PC's LAN IP for a physical phone). Also copy `EXPO_PUBLIC_API_BASE_URL` into `mobile/.env` so Expo picks it up when running inside `mobile/`.
 
 > **Never commit `.env` or put database URLs/secrets in the mobile app.**
