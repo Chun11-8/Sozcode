@@ -8,7 +8,7 @@ import { spacing, type } from '../src/theme/tokens';
 import { strings } from '../src/strings';
 
 function RootNavigator() {
-  const { booting, user, runs, colors, darkMode, toastMessage, clearToast } = useApp();
+  const { booting, runsLoaded, user, runs, colors, darkMode, toastMessage, clearToast } = useApp();
   const router = useRouter();
   const segments = useSegments();
 
@@ -22,6 +22,7 @@ function RootNavigator() {
       return;
     }
     if (user && inLogin) {
+      if (!runsLoaded) return;
       // L5: More than one accessible run -> show course picker. One or zero -> tabs directly.
       if (runs.length > 1) {
         router.replace('/courses');
@@ -30,10 +31,10 @@ function RootNavigator() {
       }
       return;
     }
-    if (user && !inCourses && !inLogin && runs.length > 1 && segments[0] !== '(tabs)') {
+    if (user && runsLoaded && !inCourses && !inLogin && runs.length > 1 && segments[0] !== '(tabs)') {
       router.replace('/courses');
     }
-  }, [booting, user, runs.length, segments, router]);
+  }, [booting, runsLoaded, user, runs.length, segments, router]);
 
   return (
     <>
